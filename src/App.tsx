@@ -1,0 +1,184 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useEffect, useState } from 'react';
+import { Mail } from 'lucide-react';
+import { CanadianDirectory } from './components/CanadianDirectory';
+import { EditStationModal } from './components/EditStationModal';
+import { GmtClockPanel } from './components/GmtClockPanel';
+import { Header } from './components/Header';
+import { DEFAULT_STATION_PROFILE, StationProfile } from './types/station';
+
+const STORAGE_KEY = 'canadian_ham_station_profile_v3';
+
+function loadInitialStation(): StationProfile {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_STATION_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<StationProfile>;
+    return {
+      ...DEFAULT_STATION_PROFILE,
+      ...parsed,
+    };
+  } catch {
+    return DEFAULT_STATION_PROFILE;
+  }
+}
+
+function CanadianMapleLeaf({ className = 'h-12 w-12' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M50 4L42 20L32 16L36 42L22 31L19 38L6 35L12 49L5 55L29 71L26 79L48 76L48 96H52L52 76L74 79L71 71L95 55L88 49L94 35L81 38L78 31L64 42L68 16L58 20L50 4Z" />
+    </svg>
+  );
+}
+
+export default function App() {
+  const [station, setStation] = useState<StationProfile>(() => loadInitialStation());
+  const [isEditOpen, setIsEditOpen] = useState(false);
+
+  useEffect(() => {
+    document.title = `${station.callSign} — Canadian Amateur Radio Station`;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(station));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [station]);
+
+  return (
+    <div id="top" className="min-h-screen bg-[#f6f7f8] text-slate-900">
+      <Header
+        callSign={station.callSign}
+        email={station.email}
+        onEditStation={() => setIsEditOpen(true)}
+      />
+
+      <main>
+        {/* Hero Banner: Large VA3RCI + Canadian Maple Leaf with GMT & EST Clock to the right */}
+        <section className="mx-auto max-w-[1200px] px-6 pt-10 pb-10 sm:pt-12 sm:pb-12">
+          <div className="relative overflow-hidden rounded-2xl border border-blue-400/35 bg-gradient-to-br from-blue-950/90 via-blue-800/80 to-sky-600/75 p-7 sm:p-10 text-white backdrop-blur-md shadow-xl shadow-blue-950/15">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-sky-300/20 blur-2xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-20 -left-12 h-64 w-64 rounded-full bg-blue-500/25 blur-2xl"
+            />
+
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+              <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+                <div className="flex h-14 w-14 sm:h-18 sm:w-18 shrink-0 items-center justify-center rounded-2xl border border-white/40 bg-white/90 shadow-sm">
+                  <CanadianMapleLeaf className="h-9 w-9 sm:h-12 sm:w-12 text-red-600" />
+                </div>
+                <h1 className="font-display text-5xl sm:text-7xl lg:text-[5.75rem] leading-none font-bold tracking-tight text-white">
+                  {station.callSign}
+                  <span className="ml-1 text-lg sm:text-2xl lg:text-3xl font-semibold tracking-normal text-blue-100">
+                    .org
+                  </span>
+                </h1>
+              </div>
+
+              <div className="shrink-0 self-start sm:self-center">
+                <GmtClockPanel />
+              </div>
+            </div>
+
+            <div className="relative z-10 mt-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="text-left">
+                <p className="font-display text-sm sm:text-base font-bold tracking-wide text-white">
+                  VA3RCI TORONTO 70cm REPEATER
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs sm:text-sm font-medium text-blue-100 tabular-nums">
+                  <span>444.800 DOWNLINK</span>
+                  <span aria-hidden="true" className="text-blue-300/60">·</span>
+                  <span>449.800 UPLINK</span>
+                  <span aria-hidden="true" className="text-blue-300/60">·</span>
+                  <span className="font-semibold text-white">TONE-100</span>
+                </div>
+              </div>
+
+              <div className="sm:text-right shrink-0">
+                <p className="text-[11px] font-medium text-blue-100">
+                  Email Contact
+                </p>
+                <a
+                  href={`mailto:${station.email}`}
+                  className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-sm font-semibold text-white hover:text-blue-100 hover:underline underline-offset-4"
+                >
+                  <Mail className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
+                  <span>{station.email}</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="relative z-10 mt-7 pt-6 border-t border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <a
+                  href="#canadian-links"
+                  className="whitespace-nowrap shrink-0 py-2 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  Canadian Radio Links
+                </a>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs text-blue-100">
+                <span>Qualification: {station.licenseClass}</span>
+                <button
+                  type="button"
+                  onClick={() => setIsEditOpen(true)}
+                  className="font-medium text-white hover:text-blue-100 hover:underline underline-offset-4 cursor-pointer"
+                >
+                  Customize Call Sign &amp; Station Details
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <CanadianDirectory />
+      </main>
+
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-[1200px] flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-6 py-8 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-display font-semibold text-slate-900">{station.callSign}</span>
+            <span aria-hidden="true">·</span>
+            <span>{station.qth}</span>
+            <span aria-hidden="true">·</span>
+            <a href={`mailto:${station.email}`} className="font-mono hover:text-slate-900">
+              {station.email}
+            </a>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-6">
+            <a href="#clock" className="hover:text-slate-900">
+              GMT Clock
+            </a>
+            <a href="#canadian-links" className="hover:text-slate-900">
+              Canadian Links
+            </a>
+            <a href={`mailto:${station.email}`} className="hover:text-slate-900">
+              Contact
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      <EditStationModal
+        isOpen={isEditOpen}
+        station={station}
+        onClose={() => setIsEditOpen(false)}
+        onSave={(updated) => setStation(updated)}
+      />
+    </div>
+  );
+}

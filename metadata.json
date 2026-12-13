@@ -1,0 +1,6 @@
+{
+  "name": "Canadian Amateur Radio Station",
+  "description": "Personal amateur radio station portal featuring live call sign display, precision GMT/UTC clock, Canadian amateur radio directory links, and operator QSL contact details.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
