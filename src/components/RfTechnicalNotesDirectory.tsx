@@ -45,9 +45,14 @@ export const RfTechnicalNotesDirectory: React.FC = () => {
               </p>
             </div>
 
-            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>{item.organization}</span>
-              <span className="font-mono text-slate-700">{item.fileLabel}</span>
+            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500">
+              <span className="shrink-0">{item.organization}</span>
+              <span
+                className="truncate min-w-0 font-mono text-slate-700"
+                title={item.fileLabel}
+              >
+                {item.fileLabel}
+              </span>
             </div>
           </a>
         ))}

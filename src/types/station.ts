@@ -420,6 +420,26 @@ export const RF_TECHNICAL_NOTES: RfTechnicalNote[] = [
     description:
       'Engineering guide to combining multiple FM and TV transmitters onto a single antenna, covering balanced bandpass combiners, quadrature hybrids, isolators, and intermodulation control.',
   },
+  {
+    id: 'ric-3-amateur-radio',
+    title: 'RIC-3 — Information Regarding Amateur Radio Service',
+    organization: 'ISED Canada · Issue 4',
+    fileLabel: 'Information Regarding Amateur Radio Service.pdf',
+    url: '/Information%20Regarding%20Amateur%20Radio%20Service.pdf',
+    categoryLabel: 'Canadian Regulations · PDF',
+    description:
+      'ISED Radiocommunication Information Circular (RIC-3) covering Canadian amateur radio operator qualifications, call sign assignments, operating privileges, and station guidelines.',
+  },
+  {
+    id: 'rbr-4-amateur-standards',
+    title: 'RBR-4 — Standards for the Operation of Radio Stations in the Amateur Radio Service',
+    organization: 'ISED Canada · Issue 3',
+    fileLabel: 'Standards for the Operation of Radio Stations in the Amateur Radio Service.pdf',
+    url: '/Standards%20for%20the%20Operation%20of%20Radio%20Stations%20in%20the%20Amateur%20Radio%20Service.pdf',
+    categoryLabel: 'Canadian Regulations · PDF',
+    description:
+      'ISED Regulation by Reference (RBR-4, July 2022) specifying permitted Canadian amateur frequency bands, maximum power limits, emission bandwidths, and station operating rules.',
+  },
 ];
 
 export interface BandReferenceRow {
