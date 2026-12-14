@@ -9,6 +9,7 @@ import { CanadianDirectory } from './components/CanadianDirectory';
 import { EchoLinkDirectory } from './components/EchoLinkDirectory';
 import { GmtClockPanel } from './components/GmtClockPanel';
 import { PublicServiceAlertsDirectory } from './components/PublicServiceAlertsDirectory';
+import { RfTechnicalNotesDirectory } from './components/RfTechnicalNotesDirectory';
 import { UsDirectory } from './components/UsDirectory';
 import { DEFAULT_STATION_PROFILE } from './types/station';
 
@@ -136,6 +137,12 @@ export default function App() {
                   <span>International Amateur Radio (IARU)</span>
                   <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
                 </a>
+                <a
+                  href="#rf-technical-notes"
+                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  RF Technical Notes
+                </a>
               </div>
             </div>
           </div>
@@ -145,6 +152,7 @@ export default function App() {
         <UsDirectory />
         <EchoLinkDirectory />
         <PublicServiceAlertsDirectory />
+        <RfTechnicalNotesDirectory />
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
@@ -190,6 +198,12 @@ export default function App() {
               className="hover:text-slate-900"
             >
               International Amateur Radio (IARU)
+            </a>
+            <a
+              href="#rf-technical-notes"
+              className="hover:text-slate-900"
+            >
+              RF Technical Notes
             </a>
             <a href={`mailto:${station.email}`} className="hover:text-slate-900">
               Contact

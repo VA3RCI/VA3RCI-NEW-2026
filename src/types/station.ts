@@ -389,6 +389,39 @@ export const PUBLIC_SERVICE_ALERT_LINKS: PublicServiceAlertResource[] = [
   },
 ];
 
+export interface RfTechnicalNote {
+  id: string;
+  title: string;
+  organization: string;
+  fileLabel: string;
+  url: string;
+  categoryLabel: string;
+  description: string;
+}
+
+export const RF_TECHNICAL_NOTES: RfTechnicalNote[] = [
+  {
+    id: 'vswr-return-loss',
+    title: 'VSWR & Return Loss Conversion Table',
+    organization: 'RF Reference Chart',
+    fileLabel: 'VSWR.pdf',
+    url: '/VSWR.pdf',
+    categoryLabel: 'Antennas & Feedlines · PDF',
+    description:
+      'Reference chart converting Voltage Standing Wave Ratio (1.01:1 to 3.50:1) to Return Loss in dB for tuning antennas, coaxial feedlines, and RF matching networks.',
+  },
+  {
+    id: 'fm-tv-combiners',
+    title: 'FM & TV RF Combining Systems',
+    organization: 'Shively Labs Technical Note',
+    fileLabel: 'FM-TV COMBINERS.pdf',
+    url: '/FM-TV%20COMBINERS.pdf',
+    categoryLabel: 'Combiners & Filters · PDF',
+    description:
+      'Engineering guide to combining multiple FM and TV transmitters onto a single antenna, covering balanced bandpass combiners, quadrature hybrids, isolators, and intermodulation control.',
+  },
+];
+
 export interface BandReferenceRow {
   band: string;
   frequencyRange: string;
