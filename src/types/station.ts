@@ -450,6 +450,16 @@ export const RF_TECHNICAL_NOTES: RfTechnicalNote[] = [
     description:
       'Training guide covering I/Q signals, ASK, FSK, MSK, GMSK, PSK, QAM, and OFDM modulation alongside symbol rate, bandwidth, eye diagrams, EVM, and BER measurements.',
   },
+  {
+    id: 'rs-rf-fundamentals-part-5',
+    title: 'RF Fundamentals Seminar – Part 5 (Digital Modulation & Vector Signal Analysis)',
+    organization: 'Rohde & Schwarz',
+    fileLabel: 'cdn.rohde-schwarz.com',
+    url: 'https://cdn.rohde-schwarz.com/ymkt/na/content/RF_fundamentals_seminar_materials/5_RF_Fun_-_Digital_Modulation.pdf',
+    categoryLabel: 'External Link · PDF',
+    description:
+      'Rohde & Schwarz seminar presentation covering digital modulation fundamentals, I/Q constellation analysis, error vector magnitude (EVM), and vector signal analyzer measurements.',
+  },
 ];
 
 export interface BandReferenceRow {
