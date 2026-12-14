@@ -27,7 +27,7 @@ export const CanadianDirectory: React.FC = () => {
             Canadian Amateur Radio Directory
           </p>
           <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-balance">
-            Canadian Amateur Radio Websites
+            Canadian Amateur Radio Links
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
             Direct links to federal ISED licensing portals, Radio Amateurs of Canada (RAC) services, QSL bureaus, and provincial repeater directories.

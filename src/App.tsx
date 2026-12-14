@@ -6,7 +6,10 @@
 import React from 'react';
 import { ArrowUpRight, Mail } from 'lucide-react';
 import { CanadianDirectory } from './components/CanadianDirectory';
+import { EchoLinkDirectory } from './components/EchoLinkDirectory';
 import { GmtClockPanel } from './components/GmtClockPanel';
+import { PublicServiceAlertsDirectory } from './components/PublicServiceAlertsDirectory';
+import { UsDirectory } from './components/UsDirectory';
 import { DEFAULT_STATION_PROFILE } from './types/station';
 
 function CanadianMapleLeaf({ className = 'h-12 w-12' }: { className?: string }) {
@@ -86,36 +89,62 @@ export default function App() {
               </div>
             </div>
 
-            <div className="relative z-10 mt-7 pt-5 border-t border-white/20 flex flex-wrap items-center gap-6">
-              <a
-                href="#canadian-links"
-                className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
-              >
-                Canadian Radio Links
-              </a>
-              <a
-                href="https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
-              >
-                <span>Toronto Weather</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
-              </a>
-              <a
-                href="https://www.iaru.org/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
-              >
-                <span>International Amateur Radio (IARU)</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
-              </a>
+            <div className="relative z-10 mt-7 pt-5 border-t border-white/20 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <a
+                  href="#canadian-links"
+                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  Canadian Amateur Radio Links
+                </a>
+                <a
+                  href="#us-links"
+                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  U.S. Amateur Radio Links
+                </a>
+                <a
+                  href="#echolink-links"
+                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  EchoLink
+                </a>
+                <a
+                  href="#public-service-alerts"
+                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  Public Service Alerts
+                </a>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <a
+                  href="https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  <span>Toronto Weather</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
+                </a>
+                <a
+                  href="https://www.iaru.org/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  <span>International Amateur Radio (IARU)</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
+                </a>
+              </div>
             </div>
           </div>
         </section>
 
         <CanadianDirectory />
+        <UsDirectory />
+        <EchoLinkDirectory />
+        <PublicServiceAlertsDirectory />
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
@@ -135,7 +164,16 @@ export default function App() {
               GMT Clock
             </a>
             <a href="#canadian-links" className="hover:text-slate-900">
-              Canadian Links
+              Canadian Amateur Radio Links
+            </a>
+            <a href="#us-links" className="hover:text-slate-900">
+              U.S. Amateur Radio Links
+            </a>
+            <a href="#echolink-links" className="hover:text-slate-900">
+              EchoLink
+            </a>
+            <a href="#public-service-alerts" className="hover:text-slate-900">
+              Public Service Alerts
             </a>
             <a
               href="https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383"

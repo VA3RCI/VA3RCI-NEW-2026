@@ -134,6 +134,261 @@ export const CANADIAN_RADIO_LINKS: CanadianRadioLink[] = [
   },
 ];
 
+export const US_RADIO_LINKS: CanadianRadioLink[] = [
+  {
+    id: 'arrl-home',
+    title: 'ARRL — The National Association for Amateur Radio',
+    organization: 'National Association',
+    domain: 'arrl.org',
+    url: 'https://www.arrl.org/',
+    category: 'national',
+    categoryLabel: 'National & QSL',
+    description: 'U.S. national amateur radio organization publishing QST magazine, operating news, contesting calendars, and technical handbooks.',
+  },
+  {
+    id: 'fcc-amateur-service',
+    title: 'FCC Amateur Radio Service',
+    organization: 'Federal Communications Commission',
+    domain: 'fcc.gov',
+    url: 'https://www.fcc.gov/wireless/bureau-divisions/mobility-division/amateur-radio-service',
+    category: 'regulatory',
+    categoryLabel: 'Licensing & FCC',
+    description: 'Official U.S. Part 97 regulatory portal covering Technician, General, and Amateur Extra licenses, call sign rules, and spectrum policies.',
+  },
+  {
+    id: 'fcc-uls-search',
+    title: 'FCC ULS Amateur License Search',
+    organization: 'Universal Licensing System',
+    domain: 'wireless2.fcc.gov',
+    url: 'https://wireless2.fcc.gov/UlsApp/UlsSearch/searchLicense.jsp',
+    category: 'regulatory',
+    categoryLabel: 'Licensing & FCC',
+    description: 'Official FCC database lookup to verify U.S. amateur call signs, license classes, expiration dates, and club station trustees.',
+  },
+  {
+    id: 'arrl-band-plan',
+    title: 'ARRL U.S. Amateur Radio Band Plans',
+    organization: 'ARRL Operating',
+    domain: 'arrl.org',
+    url: 'https://www.arrl.org/band-plan',
+    category: 'operating',
+    categoryLabel: 'Bands & Repeaters',
+    description: 'U.S. frequency charts and mode privileges across 160m through microwave bands for Technician, General, and Extra operators.',
+  },
+  {
+    id: 'arrl-qsl-service',
+    title: 'ARRL Outgoing & Incoming QSL Service',
+    organization: 'ARRL QSL Bureau',
+    domain: 'arrl.org',
+    url: 'https://www.arrl.org/qsl-service',
+    category: 'national',
+    categoryLabel: 'National & QSL',
+    description: 'QSL card routing system for ARRL members exchanging paper confirmations with DX stations and U.S. call-area incoming bureaus.',
+  },
+  {
+    id: 'arrl-lotw',
+    title: 'ARRL Logbook of The World (LoTW)',
+    organization: 'ARRL Electronic QSL',
+    domain: 'lotw.arrl.org',
+    url: 'https://lotw.arrl.org/',
+    category: 'national',
+    categoryLabel: 'National & QSL',
+    description: 'Cryptographically signed global QSO confirmation repository supporting DXCC, WAS, VUCC, and WPX award credits.',
+  },
+  {
+    id: 'arrl-ares',
+    title: 'ARRL ARES Emergency Communications',
+    organization: 'Amateur Radio Emergency Service',
+    domain: 'arrl.org',
+    url: 'https://www.arrl.org/ares',
+    category: 'national',
+    categoryLabel: 'National & QSL',
+    description: 'U.S. volunteer emergency communications program coordinating with SKYWARN, FEMA, Red Cross, and state emergency agencies.',
+  },
+  {
+    id: 'arrl-exam-sessions',
+    title: 'ARRL Find an Amateur Exam Session',
+    organization: 'ARRL VEC',
+    domain: 'arrl.org',
+    url: 'https://www.arrl.org/find-an-amateur-radio-license-exam-session',
+    category: 'regulatory',
+    categoryLabel: 'Licensing & FCC',
+    description: 'Search upcoming in-person and remote Volunteer Examiner (VE) testing sessions across all 50 U.S. states.',
+  },
+  {
+    id: 'repeaterbook-us',
+    title: 'RepeaterBook U.S. Repeater Directory',
+    organization: 'RepeaterBook',
+    domain: 'repeaterbook.com',
+    url: 'https://www.repeaterbook.com/repeaters/index.php?state_id=none',
+    category: 'operating',
+    categoryLabel: 'Bands & Repeaters',
+    description: 'State-by-state U.S. directory of 2m, 70cm, 6m, DMR, D-STAR, Fusion, and AllStar repeaters with PL tones and offsets.',
+  },
+  {
+    id: 'eham-net',
+    title: 'eHam.net Amateur Radio Community',
+    organization: 'eHam.net',
+    domain: 'eham.net',
+    url: 'https://www.eham.net/',
+    category: 'operating',
+    categoryLabel: 'Bands & Repeaters',
+    description: 'U.S. amateur radio community featuring transceiver and antenna product reviews, classifieds, propagation reports, and practice exams.',
+  },
+];
+
+export type EchoLinkCategory = 'all' | 'setup' | 'nodes' | 'support';
+
+export interface EchoLinkResource {
+  id: string;
+  title: string;
+  organization: string;
+  domain: string;
+  url: string;
+  category: Exclude<EchoLinkCategory, 'all'>;
+  categoryLabel: string;
+  description: string;
+}
+
+export const ECHOLINK_LINKS: EchoLinkResource[] = [
+  {
+    id: 'echolink-home',
+    title: 'EchoLink — Network Overview',
+    organization: 'EchoLink',
+    domain: 'echolink.org',
+    url: 'https://www.echolink.org/',
+    category: 'setup',
+    categoryLabel: 'Software & Setup',
+    description: 'Official EchoLink home explaining how VoIP connects licensed amateur radio stations, RF repeaters, and simplex links worldwide.',
+  },
+  {
+    id: 'echolink-validation',
+    title: 'EchoLink Call Sign Validation',
+    organization: 'EchoLink',
+    domain: 'echolink.org',
+    url: 'https://www.echolink.org/validation/',
+    category: 'setup',
+    categoryLabel: 'Software & Setup',
+    description: 'Mandatory one-time amateur license verification required for Canadian, U.S., and international call signs before connecting to nodes.',
+  },
+  {
+    id: 'echolink-download',
+    title: 'Download EchoLink Software & Apps',
+    organization: 'EchoLink',
+    domain: 'echolink.org',
+    url: 'https://www.echolink.org/download.htm',
+    category: 'setup',
+    categoryLabel: 'Software & Setup',
+    description: 'Official EchoLink desktop software for Windows (User & Sysop RF interface modes) plus official iOS and Android mobile apps.',
+  },
+  {
+    id: 'echolink-links',
+    title: 'EchoLink Repeater & Link Status',
+    organization: 'EchoLink Directory',
+    domain: 'echolink.org',
+    url: 'https://www.echolink.org/links.jsp',
+    category: 'nodes',
+    categoryLabel: 'Nodes & Status',
+    description: 'Searchable live directory of active EchoLink repeaters (-R), simplex RF links (-L), and conference bridges by call sign or node number.',
+  },
+  {
+    id: 'echolink-logins',
+    title: 'Current Active EchoLink Logins',
+    organization: 'EchoLink Network',
+    domain: 'echolink.org',
+    url: 'https://www.echolink.org/logins.jsp',
+    category: 'nodes',
+    categoryLabel: 'Nodes & Status',
+    description: 'Real-time listing of stations, repeaters, and nodes currently logged into the global EchoLink directory with online/busy status.',
+  },
+  {
+    id: 'echolink-faq',
+    title: 'EchoLink Setup, Ports & DTMF FAQs',
+    organization: 'EchoLink Support',
+    domain: 'echolink.org',
+    url: 'https://www.echolink.org/faq.htm',
+    category: 'support',
+    categoryLabel: 'Validation & FAQ',
+    description: 'Technical reference covering UDP ports 5198–5199, TCP port 5200, router firewall rules, DTMF keypad commands, and Sysop audio setup.',
+  },
+];
+
+export type PublicServiceAlertCategory = 'all' | 'psa-site' | 'weather' | 'emergency';
+
+export interface PublicServiceAlertResource {
+  id: string;
+  title: string;
+  organization: string;
+  domain: string;
+  url: string;
+  category: Exclude<PublicServiceAlertCategory, 'all'>;
+  categoryLabel: string;
+  description: string;
+}
+
+export const PUBLIC_SERVICE_ALERT_LINKS: PublicServiceAlertResource[] = [
+  {
+    id: 'psa-home',
+    title: 'Public Service Alerts',
+    organization: 'Public Service Alerts',
+    domain: 'publicservicealerts.ca',
+    url: 'http://publicservicealerts.ca/',
+    category: 'psa-site',
+    categoryLabel: 'Portal Home',
+    description: 'Canadian public service safety portal ("Public service builds safety") featuring Ontario weather alerts, announcements, and emergency bulletins.',
+  },
+  {
+    id: 'psa-weather',
+    title: 'Public Weather Alerts (Ontario)',
+    organization: 'Public Service Alerts',
+    domain: 'publicservicealerts.ca',
+    url: 'http://publicservicealerts.ca/publicweatheralerts.php',
+    category: 'weather',
+    categoryLabel: 'Weather Alerts',
+    description: 'Regional public weather alerts and severe weather advisories across Ontario and Northern Ontario.',
+  },
+  {
+    id: 'psa-announcements',
+    title: 'Public Service Announcements',
+    organization: 'Public Service Alerts',
+    domain: 'publicservicealerts.ca',
+    url: 'http://publicservicealerts.ca/publicserviceannouncements.php',
+    category: 'psa-site',
+    categoryLabel: 'Announcements',
+    description: 'Community notices, public safety updates, and amateur radio public service announcements.',
+  },
+  {
+    id: 'psa-bulletins',
+    title: 'Emergency Alert Bulletins',
+    organization: 'Public Service Alerts',
+    domain: 'publicservicealerts.ca',
+    url: 'http://publicservicealerts.ca/emergencyalertbulletins.php',
+    category: 'emergency',
+    categoryLabel: 'Emergency Bulletins',
+    description: 'Active emergency preparedness advisories and public safety alert bulletins.',
+  },
+  {
+    id: 'alert-ready',
+    title: 'Alert Ready — Canada National Alerting',
+    organization: 'National Public Alerting System',
+    domain: 'alertready.ca',
+    url: 'https://www.alertready.ca/',
+    category: 'emergency',
+    categoryLabel: 'Emergency Bulletins',
+    description: 'Canada’s official emergency alerting system delivering critical life-safety notifications across television, radio, and wireless networks.',
+  },
+  {
+    id: 'ec-weather-alerts',
+    title: 'Environment Canada Public Weather Alerts',
+    organization: 'Government of Canada',
+    domain: 'weather.gc.ca',
+    url: 'https://weather.gc.ca/',
+    category: 'weather',
+    categoryLabel: 'Weather Alerts',
+    description: 'Official 24/7 national weather warnings, watches, and special weather statements across Canada.',
+  },
+];
+
 export interface BandReferenceRow {
   band: string;
   frequencyRange: string;
