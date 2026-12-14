@@ -3,29 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
-import { Mail } from 'lucide-react';
+import React from 'react';
+import { ArrowUpRight, Mail } from 'lucide-react';
 import { CanadianDirectory } from './components/CanadianDirectory';
-import { EditStationModal } from './components/EditStationModal';
 import { GmtClockPanel } from './components/GmtClockPanel';
-import { Header } from './components/Header';
-import { DEFAULT_STATION_PROFILE, StationProfile } from './types/station';
-
-const STORAGE_KEY = 'canadian_ham_station_profile_v3';
-
-function loadInitialStation(): StationProfile {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATION_PROFILE;
-    const parsed = JSON.parse(raw) as Partial<StationProfile>;
-    return {
-      ...DEFAULT_STATION_PROFILE,
-      ...parsed,
-    };
-  } catch {
-    return DEFAULT_STATION_PROFILE;
-  }
-}
+import { DEFAULT_STATION_PROFILE } from './types/station';
 
 function CanadianMapleLeaf({ className = 'h-12 w-12' }: { className?: string }) {
   return (
@@ -41,26 +23,10 @@ function CanadianMapleLeaf({ className = 'h-12 w-12' }: { className?: string }) 
 }
 
 export default function App() {
-  const [station, setStation] = useState<StationProfile>(() => loadInitialStation());
-  const [isEditOpen, setIsEditOpen] = useState(false);
-
-  useEffect(() => {
-    document.title = `${station.callSign} — Canadian Amateur Radio Station`;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(station));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [station]);
+  const station = DEFAULT_STATION_PROFILE;
 
   return (
     <div id="top" className="min-h-screen bg-[#f6f7f8] text-slate-900">
-      <Header
-        callSign={station.callSign}
-        email={station.email}
-        onEditStation={() => setIsEditOpen(true)}
-      />
-
       <main>
         {/* Hero Banner: Large VA3RCI + Canadian Maple Leaf with GMT & EST Clock to the right */}
         <section className="mx-auto max-w-[1200px] px-6 pt-10 pb-10 sm:pt-12 sm:pb-12">
@@ -120,26 +86,31 @@ export default function App() {
               </div>
             </div>
 
-            <div className="relative z-10 mt-7 pt-6 border-t border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-4">
-                <a
-                  href="#canadian-links"
-                  className="whitespace-nowrap shrink-0 py-2 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
-                >
-                  Canadian Radio Links
-                </a>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4 text-xs text-blue-100">
-                <span>Qualification: {station.licenseClass}</span>
-                <button
-                  type="button"
-                  onClick={() => setIsEditOpen(true)}
-                  className="font-medium text-white hover:text-blue-100 hover:underline underline-offset-4 cursor-pointer"
-                >
-                  Customize Call Sign &amp; Station Details
-                </button>
-              </div>
+            <div className="relative z-10 mt-7 pt-5 border-t border-white/20 flex flex-wrap items-center gap-6">
+              <a
+                href="#canadian-links"
+                className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+              >
+                Canadian Radio Links
+              </a>
+              <a
+                href="https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+              >
+                <span>Toronto Weather</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
+              </a>
+              <a
+                href="https://www.iaru.org/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+              >
+                <span>International Amateur Radio (IARU)</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
+              </a>
             </div>
           </div>
         </section>
@@ -166,19 +137,28 @@ export default function App() {
             <a href="#canadian-links" className="hover:text-slate-900">
               Canadian Links
             </a>
+            <a
+              href="https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-900"
+            >
+              Toronto Weather
+            </a>
+            <a
+              href="https://www.iaru.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-900"
+            >
+              International Amateur Radio (IARU)
+            </a>
             <a href={`mailto:${station.email}`} className="hover:text-slate-900">
               Contact
             </a>
           </div>
         </div>
       </footer>
-
-      <EditStationModal
-        isOpen={isEditOpen}
-        station={station}
-        onClose={() => setIsEditOpen(false)}
-        onSave={(updated) => setStation(updated)}
-      />
     </div>
   );
 }
