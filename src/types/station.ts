@@ -440,6 +440,16 @@ export const RF_TECHNICAL_NOTES: RfTechnicalNote[] = [
     description:
       'ISED Regulation by Reference (RBR-4, July 2022) specifying permitted Canadian amateur frequency bands, maximum power limits, emission bandwidths, and station operating rules.',
   },
+  {
+    id: 'digital-modulation-training',
+    title: 'Digital Modulation Training',
+    organization: 'Rohde & Schwarz Canada',
+    fileLabel: 'Digital_Modulation_Training.pdf',
+    url: '/Digital_Modulation_Training.pdf',
+    categoryLabel: 'Digital Modes & RF · PDF',
+    description:
+      'Training guide covering I/Q signals, ASK, FSK, MSK, GMSK, PSK, QAM, and OFDM modulation alongside symbol rate, bandwidth, eye diagrams, EVM, and BER measurements.',
+  },
 ];
 
 export interface BandReferenceRow {
