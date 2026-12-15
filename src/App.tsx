@@ -72,7 +72,7 @@ export default function App() {
                   <span aria-hidden="true" className="text-blue-300/60">·</span>
                   <span>449.800 UPLINK</span>
                   <span aria-hidden="true" className="text-blue-300/60">·</span>
-                  <span className="font-semibold text-white">TONE-100</span>
+                  <span>TONE-100</span>
                 </div>
               </div>
 
@@ -215,6 +215,14 @@ export default function App() {
               className="hover:text-slate-900"
             >
               RF Technical Notes
+            </a>
+            <a
+              href="/coverage.jpg"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-900"
+            >
+              VA3RCI Coverage
             </a>
             <a href={`mailto:${station.email}`} className="hover:text-slate-900">
               Contact
