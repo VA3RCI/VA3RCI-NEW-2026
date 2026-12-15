@@ -62,7 +62,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="relative z-10 mt-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="relative z-10 mt-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="text-left">
                 <p className="font-display text-sm sm:text-base font-bold tracking-wide text-white">
                   VA3RCI TORONTO 70cm REPEATER
@@ -87,6 +87,17 @@ export default function App() {
                   <Mail className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
                   <span>{station.email}</span>
                 </a>
+                <div className="mt-2">
+                  <a
+                    href="/coverage.jpg"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-white hover:text-blue-100 hover:underline underline-offset-4"
+                  >
+                    <span>VA3RCI Coverage</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
+                  </a>
+                </div>
               </div>
             </div>
 
