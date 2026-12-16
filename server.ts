@@ -235,34 +235,38 @@ async function createServer() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
-  // Public stream configuration (read-only; secrets never exposed)
-  app.get('/api/stream-config', (req: Request, res: Response) => {
-    const defaultStreamUrl = (process.env.STREAM_URL || '').trim();
-    const buttIngestConfigured = Boolean((process.env.BUTT_INGEST_PASSWORD || '').trim());
-    const host = req.get('host') || '';
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({
-      defaultStreamUrl,
-      buttIngestConfigured,
-      buttMountPath: '/api/butt/va3rci',
-      hostHint: host,
-    });
-  });
+  const getConfiguredStreamUrl = (): string =>
+    (process.env.STREAM_URL || '').trim() || 'http://72.12.165.194:8005/stream';
 
-  // Live probe of an external Icecast / Shoutcast audio stream
-  app.get('/api/stream-info', async (req: Request, res: Response) => {
-    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  // Server-only live probe (never exposes the upstream IP/URL to browsers)
+  app.get('/api/live-status', async (_req: Request, res: Response) => {
+    const activeMount = activeMounts.get('va3rci');
+    if (activeMount) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        online: true,
+        contentType: activeMount.contentType,
+        stationName:
+          activeMount.stationName.trim().toLowerCase() === 'no name'
+            ? ''
+            : activeMount.stationName,
+        bitrate: activeMount.bitrate,
+        description: activeMount.description,
+      });
+      return;
+    }
+
+    const rawUrl = getConfiguredStreamUrl();
     if (!rawUrl) {
-      res.status(400).json({ online: false, error: 'Stream URL is required.' });
+      res.status(503).json({ online: false, error: 'Live audio stream is not configured.' });
       return;
     }
 
     let targetUrl: URL;
     try {
       targetUrl = await validateExternalStreamUrl(rawUrl);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Invalid stream URL.';
-      res.status(400).json({ online: false, error: msg });
+    } catch {
+      res.status(400).json({ online: false, error: 'Configured audio stream is invalid.' });
       return;
     }
 
@@ -282,7 +286,9 @@ async function createServer() {
         const rawStationName = String(headers['icy-name'] || headers['ice-name'] || '').trim();
         const stationName =
           rawStationName.toLowerCase() === 'no name' ? '' : rawStationName;
-        const bitrate = String(headers['icy-br'] || headers['ice-bitrate'] || '').trim();
+        const bitrate = String(headers['icy-br'] || headers['ice-bitrate'] || '')
+          .split(',')[0]
+          .trim();
         const description = String(
           headers['icy-description'] || headers['ice-description'] || ''
         ).trim();
@@ -296,10 +302,10 @@ async function createServer() {
           description,
         });
       },
-      (statusCode, message) => {
+      (statusCode) => {
         if (settled) return;
         settled = true;
-        res.status(statusCode).json({ online: false, error: message });
+        res.status(statusCode).json({ online: false, error: 'Repeater audio feed is offline.' });
       },
       (created) => {
         activeReq = created;
@@ -314,20 +320,39 @@ async function createServer() {
     });
   });
 
-  // Secure HTTPS relay for remote HTTP/HTTPS Icecast or Shoutcast streams
-  app.get('/api/stream-proxy', async (req: Request, res: Response) => {
-    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  // Server-only live audio stream relay (keeps streaming PC IP completely private)
+  app.get('/api/live-stream', async (req: Request, res: Response) => {
+    const activeMount = activeMounts.get('va3rci');
+    if (activeMount) {
+      if (activeMount.listeners.size >= MAX_LISTENERS_PER_MOUNT) {
+        res.status(503).json({ error: 'Listener limit reached for this stream.' });
+        return;
+      }
+      res.status(200);
+      res.setHeader('Content-Type', activeMount.contentType);
+      res.setHeader('Cache-Control', 'no-store, no-cache');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      for (const chunk of activeMount.recentChunks) {
+        res.write(chunk);
+      }
+      activeMount.listeners.add(res);
+      res.on('close', () => {
+        activeMount.listeners.delete(res);
+      });
+      return;
+    }
+
+    const rawUrl = getConfiguredStreamUrl();
     if (!rawUrl) {
-      res.status(400).json({ error: 'Stream URL is required.' });
+      res.status(503).json({ error: 'Live audio stream is not configured.' });
       return;
     }
 
     let targetUrl: URL;
     try {
       targetUrl = await validateExternalStreamUrl(rawUrl);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Invalid stream URL.';
-      res.status(400).json({ error: msg });
+    } catch {
+      res.status(400).json({ error: 'Configured audio stream is invalid.' });
       return;
     }
 
@@ -364,9 +389,9 @@ async function createServer() {
           }
         });
       },
-      (statusCode, message) => {
+      (statusCode) => {
         if (!headersSent && !res.headersSent) {
-          res.status(statusCode).json({ error: message });
+          res.status(statusCode).json({ error: 'Repeater audio feed is currently offline.' });
         } else if (!res.writableEnded) {
           res.end();
         }

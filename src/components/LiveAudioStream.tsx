@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Play,
   Radio,
@@ -8,42 +8,17 @@ import {
   VolumeX,
 } from 'lucide-react';
 
-type StreamMode = 'external' | 'builtin';
 type PlaybackStatus = 'idle' | 'connecting' | 'live' | 'error';
-
-interface SavedStreamConfig {
-  mode: StreamMode;
-  streamUrl: string;
-  feedLabel: string;
-  useServerRelay: boolean;
-}
-
-interface StreamServerConfig {
-  defaultStreamUrl: string;
-  buttIngestConfigured: boolean;
-  buttMountPath: string;
-}
 
 interface StreamProbeInfo {
   online: boolean;
   contentType?: string;
   stationName?: string;
   bitrate?: string;
-  listeners?: number;
   error?: string;
 }
 
-const STORAGE_KEY = 'va3rci_audio_stream_v1';
 const DEFAULT_FEED_LABEL = 'VA3RCI Toronto 70cm Repeater · 444.800 MHz';
-
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value.trim());
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 function formatDuration(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
@@ -55,42 +30,8 @@ function formatDuration(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function loadSavedConfig(): SavedStreamConfig {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SavedStreamConfig>;
-      return {
-        mode: parsed.mode === 'builtin' ? 'builtin' : 'external',
-        streamUrl: typeof parsed.streamUrl === 'string' ? parsed.streamUrl : '',
-        feedLabel:
-          typeof parsed.feedLabel === 'string' && parsed.feedLabel.trim()
-            ? parsed.feedLabel
-            : DEFAULT_FEED_LABEL,
-        useServerRelay:
-          typeof parsed.useServerRelay === 'boolean' ? parsed.useServerRelay : true,
-      };
-    }
-  } catch {
-    // Ignore malformed storage
-  }
-  return {
-    mode: 'external',
-    streamUrl: '',
-    feedLabel: DEFAULT_FEED_LABEL,
-    useServerRelay: true,
-  };
-}
-
 export const LiveAudioStream: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [savedConfig] = useState<SavedStreamConfig>(loadSavedConfig);
-
-  const [serverConfig, setServerConfig] = useState<StreamServerConfig>({
-    defaultStreamUrl: '',
-    buttIngestConfigured: false,
-    buttMountPath: '/api/butt/va3rci',
-  });
 
   const [playbackStatus, setPlaybackStatus] = useState<PlaybackStatus>('idle');
   const [playbackError, setPlaybackError] = useState<string>('');
@@ -101,87 +42,25 @@ export const LiveAudioStream: React.FC = () => {
   const [probeInfo, setProbeInfo] = useState<StreamProbeInfo | null>(null);
   const [probing, setProbing] = useState<boolean>(false);
 
-  const effectiveStreamUrl =
-    serverConfig.defaultStreamUrl.trim() || savedConfig.streamUrl.trim();
-
-  const isSourceReady =
-    savedConfig.mode === 'builtin'
-      ? Boolean(probeInfo?.online)
-      : isValidHttpUrl(effectiveStreamUrl);
-
-  const audioSourceUrl = useMemo(() => {
-    if (savedConfig.mode === 'builtin') {
-      return `${serverConfig.buttMountPath}?t=${Date.now()}`;
-    }
-    if (!isValidHttpUrl(effectiveStreamUrl)) {
-      return '';
-    }
-    const parsed = new URL(effectiveStreamUrl);
-    const shouldProxy =
-      savedConfig.useServerRelay ||
-      (typeof window !== 'undefined' &&
-        window.location.protocol === 'https:' &&
-        parsed.protocol === 'http:');
-    if (shouldProxy) {
-      return `/api/stream-proxy?url=${encodeURIComponent(effectiveStreamUrl)}`;
-    }
-    return effectiveStreamUrl;
-  }, [
-    savedConfig.mode,
-    savedConfig.useServerRelay,
-    effectiveStreamUrl,
-    serverConfig.buttMountPath,
-  ]);
-
   const checkStreamStatus = useCallback(async () => {
-    const targetMode = savedConfig.mode;
-    const targetUrl = effectiveStreamUrl.trim();
-
-    if (targetMode === 'external' && !isValidHttpUrl(targetUrl)) {
-      setProbeInfo(null);
-      return;
-    }
-
     setProbing(true);
     try {
-      const endpoint =
-        targetMode === 'builtin'
-          ? '/api/butt/va3rci/status'
-          : `/api/stream-info?url=${encodeURIComponent(targetUrl)}`;
-      const response = await fetch(endpoint, { cache: 'no-store' });
+      const response = await fetch('/api/live-status', { cache: 'no-store' });
       const data = (await response.json()) as StreamProbeInfo;
       setProbeInfo(data);
     } catch {
       setProbeInfo({
         online: false,
-        error: 'Unable to check remote stream status.',
+        error: 'Unable to check repeater stream status.',
       });
     } finally {
       setProbing(false);
     }
-  }, [savedConfig.mode, effectiveStreamUrl]);
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/stream-config', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: StreamServerConfig | null) => {
-        if (!active || !data) return;
-        setServerConfig(data);
-      })
-      .catch(() => {
-        // Ignore config fetch failures in offline/static mode
-      });
-    return () => {
-      active = false;
-    };
   }, []);
 
   useEffect(() => {
-    if (savedConfig.mode === 'builtin' || isValidHttpUrl(effectiveStreamUrl)) {
-      void checkStreamStatus();
-    }
-  }, [savedConfig.mode, effectiveStreamUrl, checkStreamStatus]);
+    void checkStreamStatus();
+  }, [checkStreamStatus]);
 
   useEffect(() => {
     if (playbackStatus !== 'live') {
@@ -213,29 +92,12 @@ export const LiveAudioStream: React.FC = () => {
 
   const startPlayback = useCallback(async () => {
     setPlaybackError('');
-    if (savedConfig.mode === 'external' && !isValidHttpUrl(effectiveStreamUrl)) {
-      setPlaybackError('Live audio stream URL is not currently configured.');
-      return;
-    }
-
     const el = audioRef.current;
     if (!el) return;
 
-    const baseSrc =
-      savedConfig.mode === 'builtin'
-        ? `${serverConfig.buttMountPath}?t=${Date.now()}`
-        : audioSourceUrl;
-
-    if (!baseSrc) return;
-
-    const src =
-      savedConfig.mode === 'external' && baseSrc.startsWith('/api/stream-proxy')
-        ? `${baseSrc}&_t=${Date.now()}`
-        : baseSrc;
-
     setPlaybackStatus('connecting');
     setElapsedSeconds(0);
-    el.src = src;
+    el.src = `/api/live-stream?_t=${Date.now()}`;
     el.volume = muted ? 0 : volume;
     el.muted = muted;
 
@@ -244,21 +106,11 @@ export const LiveAudioStream: React.FC = () => {
     } catch {
       setPlaybackStatus('error');
       setPlaybackError(
-        savedConfig.mode === 'builtin'
-          ? 'Live repeater stream is currently offline.'
-          : 'Unable to play stream. The repeater feed may be temporarily offline.'
+        'Unable to play stream. The repeater feed may be temporarily offline.'
       );
       void checkStreamStatus();
     }
-  }, [
-    savedConfig.mode,
-    effectiveStreamUrl,
-    serverConfig.buttMountPath,
-    audioSourceUrl,
-    muted,
-    volume,
-    checkStreamStatus,
-  ]);
+  }, [muted, volume, checkStreamStatus]);
 
   const handleTogglePlay = () => {
     if (playbackStatus === 'live' || playbackStatus === 'connecting') {
@@ -273,8 +125,6 @@ export const LiveAudioStream: React.FC = () => {
     if (playbackStatus === 'connecting') return 'Connecting...';
     if (playbackStatus === 'error') return 'Stream Unavailable';
     if (probeInfo?.online) return 'Stream Ready';
-    if (savedConfig.mode === 'builtin') return 'Feed Offline';
-    if (!effectiveStreamUrl) return 'Stream Offline';
     if (probeInfo && !probeInfo.online) return 'Feed Offline';
     return 'Ready';
   })();
@@ -283,7 +133,7 @@ export const LiveAudioStream: React.FC = () => {
     probeInfo?.stationName &&
     probeInfo.stationName.trim().toLowerCase() !== 'no name'
       ? probeInfo.stationName
-      : savedConfig.feedLabel;
+      : DEFAULT_FEED_LABEL;
 
   return (
     <section
@@ -417,7 +267,7 @@ export const LiveAudioStream: React.FC = () => {
             <button
               type="button"
               onClick={() => void checkStreamStatus()}
-              disabled={probing || (!isSourceReady && savedConfig.mode === 'external' && !effectiveStreamUrl)}
+              disabled={probing}
               className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               <RefreshCw
@@ -429,7 +279,7 @@ export const LiveAudioStream: React.FC = () => {
           </div>
         </div>
 
-        {(playbackError || (probeInfo && !probeInfo.online && probeInfo.error && effectiveStreamUrl)) && (
+        {(playbackError || (probeInfo && !probeInfo.online && probeInfo.error)) && (
           <p className="mt-4 text-xs text-red-700">
             {playbackError || probeInfo?.error}
           </p>
