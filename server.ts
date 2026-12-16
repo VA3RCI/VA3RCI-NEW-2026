@@ -150,14 +150,15 @@ function openUpstreamAudioRequest(
   targetUrl: URL,
   redirectCount: number,
   onSuccess: (upstreamRes: http.IncomingMessage) => void,
-  onError: (statusCode: number, message: string) => void
+  onError: (statusCode: number, message: string) => void,
+  onRequestCreated?: (req: http.ClientRequest) => void
 ): http.ClientRequest {
   const transport = targetUrl.protocol === 'https:' ? https : http;
   const req = transport.request(
     targetUrl,
     {
       method: 'GET',
-      timeout: 8000,
+      timeout: 10000,
       headers: {
         'User-Agent': 'VA3RCI-StreamRelay/1.0',
         Accept: 'audio/*, application/ogg;q=0.9, */*;q=0.1',
@@ -165,6 +166,9 @@ function openUpstreamAudioRequest(
       },
     },
     (upstreamRes) => {
+      // Clear connection timeout once upstream responds so long-lived streams stay open
+      req.setTimeout(0);
+      upstreamRes.socket?.setTimeout(0);
       const status = upstreamRes.statusCode || 0;
       if (status >= 300 && status < 400 && upstreamRes.headers.location) {
         upstreamRes.resume();
@@ -181,7 +185,14 @@ function openUpstreamAudioRequest(
         }
         validateExternalStreamUrl(nextUrlStr)
           .then((validatedNext) => {
-            openUpstreamAudioRequest(validatedNext, redirectCount + 1, onSuccess, onError);
+            const nextReq = openUpstreamAudioRequest(
+              validatedNext,
+              redirectCount + 1,
+              onSuccess,
+              onError,
+              onRequestCreated
+            );
+            onRequestCreated?.(nextReq);
           })
           .catch((err: unknown) => {
             const msg = err instanceof Error ? err.message : 'Redirect target rejected.';
@@ -215,6 +226,7 @@ function openUpstreamAudioRequest(
   });
 
   req.end();
+  onRequestCreated?.(req);
   return req;
 }
 
@@ -255,7 +267,8 @@ async function createServer() {
     }
 
     let settled = false;
-    const upstreamReq = openUpstreamAudioRequest(
+    let activeReq: http.ClientRequest | null = null;
+    activeReq = openUpstreamAudioRequest(
       targetUrl,
       0,
       (upstreamRes) => {
@@ -266,7 +279,9 @@ async function createServer() {
         settled = true;
         const headers = upstreamRes.headers;
         const contentType = String(headers['content-type'] || 'audio/mpeg').split(';')[0].trim();
-        const stationName = String(headers['icy-name'] || headers['ice-name'] || '').trim();
+        const rawStationName = String(headers['icy-name'] || headers['ice-name'] || '').trim();
+        const stationName =
+          rawStationName.toLowerCase() === 'no name' ? '' : rawStationName;
         const bitrate = String(headers['icy-br'] || headers['ice-bitrate'] || '').trim();
         const description = String(
           headers['icy-description'] || headers['ice-description'] || ''
@@ -285,13 +300,16 @@ async function createServer() {
         if (settled) return;
         settled = true;
         res.status(statusCode).json({ online: false, error: message });
+      },
+      (created) => {
+        activeReq = created;
       }
     );
 
-    req.on('close', () => {
-      if (!settled) {
+    res.on('close', () => {
+      if (!settled && !res.writableEnded) {
         settled = true;
-        upstreamReq.destroy();
+        activeReq?.destroy();
       }
     });
   });
@@ -314,9 +332,10 @@ async function createServer() {
     }
 
     let activeUpstreamRes: http.IncomingMessage | null = null;
+    let activeUpstreamReq: http.ClientRequest | null = null;
     let headersSent = false;
 
-    const upstreamReq = openUpstreamAudioRequest(
+    activeUpstreamReq = openUpstreamAudioRequest(
       targetUrl,
       0,
       (upstreamRes) => {
@@ -351,14 +370,19 @@ async function createServer() {
         } else if (!res.writableEnded) {
           res.end();
         }
+      },
+      (created) => {
+        activeUpstreamReq = created;
       }
     );
 
-    req.on('close', () => {
-      if (activeUpstreamRes) {
-        activeUpstreamRes.destroy();
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        if (activeUpstreamRes) {
+          activeUpstreamRes.destroy();
+        }
+        activeUpstreamReq?.destroy();
       }
-      upstreamReq.destroy();
     });
   });
 

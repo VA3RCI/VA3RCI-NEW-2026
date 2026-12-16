@@ -8,6 +8,7 @@ import { ArrowUpRight, Mail } from 'lucide-react';
 import { CanadianDirectory } from './components/CanadianDirectory';
 import { EchoLinkDirectory } from './components/EchoLinkDirectory';
 import { GmtClockPanel } from './components/GmtClockPanel';
+import { LiveAudioStream } from './components/LiveAudioStream';
 import { PublicServiceAlertsDirectory } from './components/PublicServiceAlertsDirectory';
 import { RfTechnicalNotesDirectory } from './components/RfTechnicalNotesDirectory';
 import { UsDirectory } from './components/UsDirectory';
@@ -104,6 +105,12 @@ export default function App() {
             <div className="relative z-10 mt-7 pt-5 border-t border-white/20 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <a
+                  href="#live-audio"
+                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  Live Audio
+                </a>
+                <a
                   href="#canadian-links"
                   className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
                 >
@@ -159,6 +166,7 @@ export default function App() {
           </div>
         </section>
 
+        <LiveAudioStream />
         <CanadianDirectory />
         <UsDirectory />
         <EchoLinkDirectory />
@@ -181,6 +189,9 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-6">
             <a href="#clock" className="hover:text-slate-900">
               GMT Clock
+            </a>
+            <a href="#live-audio" className="hover:text-slate-900">
+              Live Audio
             </a>
             <a href="#canadian-links" className="hover:text-slate-900">
               Canadian Amateur Radio Links
