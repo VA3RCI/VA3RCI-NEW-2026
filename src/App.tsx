@@ -89,7 +89,7 @@ export default function App() {
                 </a>
                 <div className="mt-2">
                   <a
-                    href="/COVERAGE%20VA3RCI-3.JPG"
+                    href="/COVERAGE%205.jpeg"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-white hover:text-blue-100 hover:underline underline-offset-4"
@@ -217,7 +217,7 @@ export default function App() {
               RF Technical Notes
             </a>
             <a
-              href="/COVERAGE%20VA3RCI-3.JPG"
+              href="/COVERAGE%205.jpeg"
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-slate-900"
