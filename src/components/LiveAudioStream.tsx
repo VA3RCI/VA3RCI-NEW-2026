@@ -7,6 +7,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import type { MPEGDecoder as MPEGDecoderType } from 'mpg123-decoder';
 
 type PlaybackStatus = 'idle' | 'connecting' | 'live' | 'error';
 
@@ -31,6 +32,18 @@ interface MeterState {
 
 const IDLE_METER: MeterState = { avgLevel: 0, peakLevel: 0, db: -60 };
 
+interface MeterSample {
+  rmsDb: number;
+  peakDb: number;
+}
+
+function isAppleMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+
 function formatDuration(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
@@ -48,6 +61,13 @@ export const LiveAudioStream: React.FC = () => {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const sampleBufferRef = useRef<Float32Array<ArrayBuffer> | null>(null);
   const byteFallbackBufferRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
+  const mobileMeterAbortRef = useRef<AbortController | null>(null);
+  const mobileMeterQueueRef = useRef<MeterSample[]>([]);
+  const lastMobileSampleRef = useRef<{
+    rmsDb: number;
+    peakDb: number;
+    at: number;
+  }>({ rmsDb: -60, peakDb: -60, at: 0 });
   const avgLevelRef = useRef<number>(0);
   const peakHoldRef = useRef<{ value: number; timestamp: number }>({
     value: 0,
@@ -64,25 +84,137 @@ export const LiveAudioStream: React.FC = () => {
   const [probeInfo, setProbeInfo] = useState<StreamProbeInfo | null>(null);
   const [probing, setProbing] = useState<boolean>(false);
 
-  const ensureAudioAnalyser = useCallback(() => {
-    const el = audioRef.current;
-    if (!el || typeof window === 'undefined') return;
-
+  const ensureAudioContext = useCallback((): AudioContext | null => {
+    if (typeof window === 'undefined') return null;
     try {
       if (!audioCtxRef.current) {
         const AudioCtx =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext?: typeof AudioContext })
             .webkitAudioContext;
-        if (!AudioCtx) return;
+        if (!AudioCtx) return null;
         audioCtxRef.current = new AudioCtx();
       }
-
       const ctx = audioCtxRef.current;
       if (ctx.state === 'suspended') {
         void ctx.resume().catch(() => {});
       }
+      return ctx;
+    } catch {
+      return null;
+    }
+  }, []);
 
+  const stopMobileMeterStream = useCallback(() => {
+    if (mobileMeterAbortRef.current) {
+      mobileMeterAbortRef.current.abort();
+      mobileMeterAbortRef.current = null;
+    }
+    mobileMeterQueueRef.current = [];
+    lastMobileSampleRef.current = { rmsDb: -60, peakDb: -60, at: 0 };
+  }, []);
+
+  const startMobileMeterStream = useCallback(() => {
+    stopMobileMeterStream();
+    const controller = new AbortController();
+    mobileMeterAbortRef.current = controller;
+
+    void (async () => {
+      let decoder: MPEGDecoderType | null = null;
+      try {
+        const [{ MPEGDecoder }, response] = await Promise.all([
+          import('mpg123-decoder'),
+          fetch(`${LIVE_STREAM_URL}?_m=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store',
+            signal: controller.signal,
+          }),
+        ]);
+        if (controller.signal.aborted || !response.ok || !response.body) return;
+
+        decoder = new MPEGDecoder();
+        await decoder.ready;
+        if (controller.signal.aborted) return;
+
+        const reader = response.body.getReader();
+        while (!controller.signal.aborted) {
+          const { value, done } = await reader.read();
+          if (done || !value || controller.signal.aborted) break;
+
+          const decoded = decoder.decode(value);
+          if (
+            !decoded ||
+            decoded.samplesDecoded <= 0 ||
+            !decoded.channelData[0]
+          ) {
+            continue;
+          }
+
+          const channel = decoded.channelData[0];
+          const sampleRate = decoded.sampleRate || 48000;
+          const sliceLen = Math.max(256, Math.round(sampleRate * 0.033));
+
+          for (
+            let offset = 0;
+            offset < decoded.samplesDecoded;
+            offset += sliceLen
+          ) {
+            const end = Math.min(decoded.samplesDecoded, offset + sliceLen);
+            const count = end - offset;
+            if (count < 64) continue;
+
+            let sumSq = 0;
+            let peak = 0;
+            for (let i = offset; i < end; i++) {
+              const s = channel[i];
+              const abs = Math.abs(s);
+              if (abs > peak) peak = abs;
+              sumSq += s * s;
+            }
+
+            const rms = Math.sqrt(sumSq / count);
+            const rmsDb =
+              rms > 0.0005
+                ? Math.max(-60, Math.min(0, 20 * Math.log10(rms)))
+                : -60;
+            const peakDb =
+              peak > 0.0008
+                ? Math.max(-60, Math.min(0, 20 * Math.log10(peak)))
+                : -60;
+
+            mobileMeterQueueRef.current.push({ rmsDb, peakDb });
+          }
+
+          if (mobileMeterQueueRef.current.length > 80) {
+            mobileMeterQueueRef.current.splice(
+              0,
+              mobileMeterQueueRef.current.length - 60
+            );
+          }
+        }
+      } catch {
+        // Stream aborted or offline; meter stays clean
+      } finally {
+        decoder?.free();
+      }
+    })();
+  }, [stopMobileMeterStream]);
+
+  const ensureAudioAnalyser = useCallback(() => {
+    const el = audioRef.current;
+    if (!el || typeof window === 'undefined') return;
+
+    // On iOS/iPadOS, MediaElementAudioSourceNode outputs zeros for streaming <audio>.
+    // Keep native <audio> untouched and decode stream MP3 bytes via WASM for metering.
+    if (isAppleMobileDevice()) {
+      startMobileMeterStream();
+      return;
+    }
+
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
       if (!analyserRef.current) {
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 512;
@@ -105,7 +237,7 @@ export const LiveAudioStream: React.FC = () => {
     } catch {
       // Allow fallback audio playback even if Web Audio API is restricted
     }
-  }, []);
+  }, [ensureAudioContext, startMobileMeterStream]);
 
   const checkStreamStatus = useCallback(async () => {
     setProbing(true);
@@ -187,15 +319,78 @@ export const LiveAudioStream: React.FC = () => {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const frameInterval = reducedMotion ? 160 : 33;
 
+    const updateMeter = (rmsDb: number, peakDb: number, now: number) => {
+      const rawAvgLevel = Math.max(
+        0,
+        Math.min(1, (rmsDb - MIN_DB) / Math.abs(MIN_DB))
+      );
+      const rawPeakLevel = Math.max(
+        0,
+        Math.min(1, (peakDb - MIN_DB) / Math.abs(MIN_DB))
+      );
+
+      // Dorrough-style integration: smoother RMS bar + fast-attack, smooth-decay peak LED
+      avgLevelRef.current = avgLevelRef.current * 0.68 + rawAvgLevel * 0.32;
+
+      if (rawPeakLevel >= peakHoldRef.current.value) {
+        peakHoldRef.current = { value: rawPeakLevel, timestamp: now };
+      } else if (now - peakHoldRef.current.timestamp > 320) {
+        peakHoldRef.current = {
+          value: Math.max(rawPeakLevel, peakHoldRef.current.value - 0.045),
+          timestamp: peakHoldRef.current.timestamp,
+        };
+      }
+
+      setMeter({
+        avgLevel: avgLevelRef.current,
+        peakLevel: peakHoldRef.current.value,
+        db: peakDb,
+      });
+    };
+
+    const appleMobile = isAppleMobileDevice();
+
     const sampleAudio = (now: number) => {
       rafId = window.requestAnimationFrame(sampleAudio);
       if (now - lastDraw < frameInterval) return;
       lastDraw = now;
 
+      if (muted || volume === 0) {
+        avgLevelRef.current = 0;
+        peakHoldRef.current = { value: 0, timestamp: now };
+        setMeter(IDLE_METER);
+        return;
+      }
+
+      if (appleMobile) {
+        const queue = mobileMeterQueueRef.current;
+        if (queue.length > 45) {
+          queue.shift();
+        }
+        const nextSample = queue.shift();
+        if (nextSample) {
+          lastMobileSampleRef.current = {
+            rmsDb: nextSample.rmsDb,
+            peakDb: nextSample.peakDb,
+            at: now,
+          };
+          updateMeter(nextSample.rmsDb, nextSample.peakDb, now);
+        } else if (now - lastMobileSampleRef.current.at < 180) {
+          updateMeter(
+            lastMobileSampleRef.current.rmsDb,
+            lastMobileSampleRef.current.peakDb,
+            now
+          );
+        } else {
+          updateMeter(-60, -60, now);
+        }
+        return;
+      }
+
       const analyser = analyserRef.current;
       const floatBuffer = sampleBufferRef.current;
       const byteBuffer = byteFallbackBufferRef.current;
-      if (!analyser || (!floatBuffer && !byteBuffer) || muted || volume === 0) {
+      if (!analyser || (!floatBuffer && !byteBuffer)) {
         avgLevelRef.current = 0;
         peakHoldRef.current = { value: 0, timestamp: now };
         setMeter(IDLE_METER);
@@ -239,32 +434,7 @@ export const LiveAudioStream: React.FC = () => {
           ? Math.max(-60, Math.min(0, 20 * Math.log10(samplePeak)))
           : -60;
 
-      const rawAvgLevel = Math.max(
-        0,
-        Math.min(1, (rmsDb - MIN_DB) / Math.abs(MIN_DB))
-      );
-      const rawPeakLevel = Math.max(
-        0,
-        Math.min(1, (peakDb - MIN_DB) / Math.abs(MIN_DB))
-      );
-
-      // Dorrough-style integration: smoother RMS bar + fast-attack, smooth-decay peak LED
-      avgLevelRef.current = avgLevelRef.current * 0.68 + rawAvgLevel * 0.32;
-
-      if (rawPeakLevel >= peakHoldRef.current.value) {
-        peakHoldRef.current = { value: rawPeakLevel, timestamp: now };
-      } else if (now - peakHoldRef.current.timestamp > 320) {
-        peakHoldRef.current = {
-          value: Math.max(rawPeakLevel, peakHoldRef.current.value - 0.045),
-          timestamp: peakHoldRef.current.timestamp,
-        };
-      }
-
-      setMeter({
-        avgLevel: avgLevelRef.current,
-        peakLevel: peakHoldRef.current.value,
-        db: peakDb,
-      });
+      updateMeter(rmsDb, peakDb, now);
     };
 
     rafId = window.requestAnimationFrame(sampleAudio);
@@ -275,11 +445,12 @@ export const LiveAudioStream: React.FC = () => {
 
   useEffect(() => {
     return () => {
+      stopMobileMeterStream();
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
         void audioCtxRef.current.close().catch(() => {});
       }
     };
-  }, []);
+  }, [stopMobileMeterStream]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -289,6 +460,7 @@ export const LiveAudioStream: React.FC = () => {
   }, [volume, muted]);
 
   const stopPlayback = useCallback(() => {
+    stopMobileMeterStream();
     const el = audioRef.current;
     if (el) {
       el.pause();
@@ -300,7 +472,7 @@ export const LiveAudioStream: React.FC = () => {
     setMeter(IDLE_METER);
     setPlaybackStatus('idle');
     setElapsedSeconds(0);
-  }, []);
+  }, [stopMobileMeterStream]);
 
   const startPlayback = useCallback(async () => {
     setPlaybackError('');
@@ -376,6 +548,9 @@ export const LiveAudioStream: React.FC = () => {
         crossOrigin="anonymous"
         preload="none"
         onPlaying={() => {
+          if (audioCtxRef.current?.state === 'suspended') {
+            void audioCtxRef.current.resume().catch(() => {});
+          }
           setPlaybackStatus('live');
           setPlaybackError('');
         }}
@@ -383,11 +558,13 @@ export const LiveAudioStream: React.FC = () => {
           setPlaybackStatus((prev) => (prev === 'idle' ? 'idle' : 'connecting'));
         }}
         onEnded={() => {
+          stopMobileMeterStream();
           setPlaybackStatus('idle');
           setElapsedSeconds(0);
           setMeter(IDLE_METER);
         }}
         onError={() => {
+          stopMobileMeterStream();
           setPlaybackStatus('error');
           setMeter(IDLE_METER);
           setPlaybackError(
