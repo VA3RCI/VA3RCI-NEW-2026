@@ -107,7 +107,7 @@ export const CANADIAN_RADIO_LINKS: CanadianRadioLink[] = [
     title: 'RepeaterBook Canadian Repeater Directory',
     organization: 'RepeaterBook',
     domain: 'repeaterbook.com',
-    url: 'https://www.repeaterbook.com/repeaters/index.php?state_id=CA',
+    url: 'https://www.repeaterbook.com/repeaters/index.php?country_code=CA',
     category: 'operating',
     categoryLabel: 'Bands & Repeaters',
     description: 'Searchable provincial listings of Canadian 2m, 70cm, 6m, DMR, D-STAR, and System Fusion repeaters with CTCSS tones and offsets.',
