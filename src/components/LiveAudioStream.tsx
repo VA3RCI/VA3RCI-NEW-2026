@@ -505,7 +505,7 @@ export const LiveAudioStream: React.FC = () => {
                           );
                         })}
                       </span>
-                      <span className="w-12 font-mono text-[11px] font-medium text-slate-600 tabular-nums">
+                      <span className="min-w-[3.5rem] font-mono text-xs font-medium text-slate-700 tabular-nums">
                         {meterReadout}
                       </span>
                     </span>
