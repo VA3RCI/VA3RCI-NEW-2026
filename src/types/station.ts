@@ -328,14 +328,14 @@ export interface PublicServiceAlertResource {
 
 export const PUBLIC_SERVICE_ALERT_LINKS: PublicServiceAlertResource[] = [
   {
-    id: 'psa-home',
-    title: 'Public Service Alerts',
-    organization: 'Public Service Alerts',
-    domain: 'publicservicealerts.ca',
-    url: 'http://publicservicealerts.ca/',
-    category: 'psa-site',
-    categoryLabel: 'Portal Home',
-    description: 'Canadian public service safety portal ("Public service builds safety") featuring Ontario weather alerts, announcements, and emergency bulletins.',
+    id: 'emo-ontario',
+    title: 'Emergency Management Ontario',
+    organization: 'Government of Ontario',
+    domain: 'ontario.ca',
+    url: 'https://www.ontario.ca/page/emergency-management-ontario#',
+    category: 'emergency',
+    categoryLabel: 'Emergency Management',
+    description: 'Official Ontario Emergency Management resource covering emergency management sector areas, municipal programs, and provincial coordination.',
   },
   {
     id: 'psa-weather',
