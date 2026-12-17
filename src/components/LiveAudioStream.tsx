@@ -20,6 +20,16 @@ interface StreamProbeInfo {
 
 const DEFAULT_FEED_LABEL = 'VA3RCI Toronto 70cm Repeater · 444.800 MHz';
 const LIVE_STREAM_URL = 'https://stream.va3rci.org/stream';
+const METER_SEGMENTS = 20;
+const MIN_DB = -54;
+
+interface MeterState {
+  avgLevel: number;
+  peakLevel: number;
+  db: number;
+}
+
+const IDLE_METER: MeterState = { avgLevel: 0, peakLevel: 0, db: -60 };
 
 function formatDuration(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
@@ -33,15 +43,65 @@ function formatDuration(totalSeconds: number): string {
 
 export const LiveAudioStream: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const sampleBufferRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
+  const avgLevelRef = useRef<number>(0);
+  const peakHoldRef = useRef<{ value: number; timestamp: number }>({
+    value: 0,
+    timestamp: 0,
+  });
 
   const [playbackStatus, setPlaybackStatus] = useState<PlaybackStatus>('idle');
   const [playbackError, setPlaybackError] = useState<string>('');
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [volume, setVolume] = useState<number>(0.85);
   const [muted, setMuted] = useState<boolean>(false);
+  const [meter, setMeter] = useState<MeterState>(IDLE_METER);
 
   const [probeInfo, setProbeInfo] = useState<StreamProbeInfo | null>(null);
   const [probing, setProbing] = useState<boolean>(false);
+
+  const ensureAudioAnalyser = useCallback(() => {
+    const el = audioRef.current;
+    if (!el || typeof window === 'undefined') return;
+
+    try {
+      if (!audioCtxRef.current) {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (!AudioCtx) return;
+        audioCtxRef.current = new AudioCtx();
+      }
+
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+
+      if (!analyserRef.current) {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.72;
+        analyserRef.current = analyser;
+        sampleBufferRef.current = new Uint8Array(
+          new ArrayBuffer(analyser.fftSize)
+        );
+      }
+
+      if (!sourceNodeRef.current) {
+        const source = ctx.createMediaElementSource(el);
+        source.connect(analyserRef.current);
+        analyserRef.current.connect(ctx.destination);
+        sourceNodeRef.current = source;
+      }
+    } catch {
+      // Allow fallback audio playback even if Web Audio API is restricted
+    }
+  }, []);
 
   const checkStreamStatus = useCallback(async () => {
     setProbing(true);
@@ -109,6 +169,97 @@ export const LiveAudioStream: React.FC = () => {
   }, [playbackStatus]);
 
   useEffect(() => {
+    if (playbackStatus !== 'live') {
+      avgLevelRef.current = 0;
+      peakHoldRef.current = { value: 0, timestamp: 0 };
+      setMeter(IDLE_METER);
+      return;
+    }
+
+    let rafId = 0;
+    let lastDraw = 0;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const frameInterval = reducedMotion ? 160 : 33;
+
+    const sampleAudio = (now: number) => {
+      rafId = window.requestAnimationFrame(sampleAudio);
+      if (now - lastDraw < frameInterval) return;
+      lastDraw = now;
+
+      const analyser = analyserRef.current;
+      const buffer = sampleBufferRef.current;
+      if (!analyser || !buffer || muted || volume === 0) {
+        avgLevelRef.current = 0;
+        peakHoldRef.current = { value: 0, timestamp: now };
+        setMeter(IDLE_METER);
+        return;
+      }
+
+      analyser.getByteTimeDomainData(buffer);
+      let sumSquares = 0;
+      let samplePeak = 0;
+      for (let i = 0; i < buffer.length; i++) {
+        const normalized = (buffer[i] - 128) / 128;
+        const abs = Math.abs(normalized);
+        if (abs > samplePeak) samplePeak = abs;
+        sumSquares += normalized * normalized;
+      }
+
+      const rms = Math.sqrt(sumSquares / buffer.length);
+      const rmsDb =
+        rms > 0.0008
+          ? Math.max(-60, Math.min(0, 20 * Math.log10(rms)))
+          : -60;
+      const peakDb =
+        samplePeak > 0.0008
+          ? Math.max(-60, Math.min(0, 20 * Math.log10(samplePeak)))
+          : -60;
+
+      const rawAvgLevel = Math.max(
+        0,
+        Math.min(1, (rmsDb - MIN_DB) / Math.abs(MIN_DB))
+      );
+      const rawPeakLevel = Math.max(
+        0,
+        Math.min(1, (peakDb - MIN_DB) / Math.abs(MIN_DB))
+      );
+
+      // Dorrough-style integration: smoother RMS bar + fast-attack, smooth-decay peak LED
+      avgLevelRef.current = avgLevelRef.current * 0.68 + rawAvgLevel * 0.32;
+
+      if (rawPeakLevel >= peakHoldRef.current.value) {
+        peakHoldRef.current = { value: rawPeakLevel, timestamp: now };
+      } else if (now - peakHoldRef.current.timestamp > 320) {
+        peakHoldRef.current = {
+          value: Math.max(rawPeakLevel, peakHoldRef.current.value - 0.045),
+          timestamp: peakHoldRef.current.timestamp,
+        };
+      }
+
+      setMeter({
+        avgLevel: avgLevelRef.current,
+        peakLevel: peakHoldRef.current.value,
+        db: peakDb,
+      });
+    };
+
+    rafId = window.requestAnimationFrame(sampleAudio);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [playbackStatus, muted, volume]);
+
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        void audioCtxRef.current.close().catch(() => {});
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (audioRef.current) {
       audioRef.current.volume = muted ? 0 : volume;
       audioRef.current.muted = muted;
@@ -122,6 +273,9 @@ export const LiveAudioStream: React.FC = () => {
       el.removeAttribute('src');
       el.load();
     }
+    avgLevelRef.current = 0;
+    peakHoldRef.current = { value: 0, timestamp: 0 };
+    setMeter(IDLE_METER);
     setPlaybackStatus('idle');
     setElapsedSeconds(0);
   }, []);
@@ -131,6 +285,7 @@ export const LiveAudioStream: React.FC = () => {
     const el = audioRef.current;
     if (!el) return;
 
+    ensureAudioAnalyser();
     setPlaybackStatus('connecting');
     setElapsedSeconds(0);
     el.src = `${LIVE_STREAM_URL}?_t=${Date.now()}`;
@@ -146,7 +301,7 @@ export const LiveAudioStream: React.FC = () => {
       );
       void checkStreamStatus();
     }
-  }, [muted, volume, checkStreamStatus]);
+  }, [muted, volume, checkStreamStatus, ensureAudioAnalyser]);
 
   const handleTogglePlay = () => {
     if (playbackStatus === 'live' || playbackStatus === 'connecting') {
@@ -171,6 +326,24 @@ export const LiveAudioStream: React.FC = () => {
       ? probeInfo.stationName
       : DEFAULT_FEED_LABEL;
 
+  const isStreamActive =
+    playbackStatus === 'live' || playbackStatus === 'connecting';
+  const avgSegments = Math.round(meter.avgLevel * METER_SEGMENTS);
+  const peakSegment =
+    meter.peakLevel > 0.02
+      ? Math.min(
+          METER_SEGMENTS - 1,
+          Math.floor(meter.peakLevel * METER_SEGMENTS)
+        )
+      : -1;
+
+  const meterReadout = (() => {
+    if (playbackStatus === 'connecting') return '--- dB';
+    if (muted || volume === 0) return 'MUTED';
+    if (meter.db <= -59) return '-∞ dB';
+    return `${Math.round(meter.db)} dB`;
+  })();
+
   return (
     <section
       id="live-audio"
@@ -178,6 +351,7 @@ export const LiveAudioStream: React.FC = () => {
     >
       <audio
         ref={audioRef}
+        crossOrigin="anonymous"
         preload="none"
         onPlaying={() => {
           setPlaybackStatus('live');
@@ -189,9 +363,11 @@ export const LiveAudioStream: React.FC = () => {
         onEnded={() => {
           setPlaybackStatus('idle');
           setElapsedSeconds(0);
+          setMeter(IDLE_METER);
         }}
         onError={() => {
           setPlaybackStatus('error');
+          setMeter(IDLE_METER);
           setPlaybackError(
             'Could not connect to the repeater audio stream. Please try again shortly.'
           );
@@ -261,6 +437,56 @@ export const LiveAudioStream: React.FC = () => {
                   <>
                     <span aria-hidden="true" className="text-slate-300">·</span>
                     <span className="font-mono">{probeInfo.contentType}</span>
+                  </>
+                )}
+                {isStreamActive && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        role="meter"
+                        aria-label="Dorrough audio level meter"
+                        aria-valuemin={-60}
+                        aria-valuemax={0}
+                        aria-valuenow={Math.round(meter.db)}
+                        aria-valuetext={meterReadout}
+                        className="inline-flex items-center gap-[2px] rounded-[4px] border border-slate-800 bg-slate-950 px-1.5 py-1"
+                      >
+                        {Array.from({ length: METER_SEGMENTS }, (_, idx) => {
+                          const isAvg = idx < avgSegments;
+                          const isPeak = idx === peakSegment;
+                          const ledColor =
+                            idx < 14
+                              ? isPeak
+                                ? 'bg-emerald-400'
+                                : isAvg
+                                  ? 'bg-emerald-500'
+                                  : 'bg-slate-800'
+                              : idx < 17
+                                ? isPeak
+                                  ? 'bg-amber-300'
+                                  : isAvg
+                                    ? 'bg-amber-400'
+                                    : 'bg-slate-800'
+                                : isPeak
+                                  ? 'bg-red-400'
+                                  : isAvg
+                                    ? 'bg-red-500'
+                                    : 'bg-slate-800';
+
+                          return (
+                            <span
+                              key={idx}
+                              aria-hidden="true"
+                              className={`h-2.5 w-[3px] rounded-[1px] transition-colors duration-75 ${ledColor}`}
+                            />
+                          );
+                        })}
+                      </span>
+                      <span className="w-12 font-mono text-[11px] font-medium text-slate-600 tabular-nums">
+                        {meterReadout}
+                      </span>
+                    </span>
                   </>
                 )}
               </div>
