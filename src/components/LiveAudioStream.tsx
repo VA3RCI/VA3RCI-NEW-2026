@@ -19,6 +19,7 @@ interface StreamProbeInfo {
 }
 
 const DEFAULT_FEED_LABEL = 'VA3RCI Toronto 70cm Repeater · 444.800 MHz';
+const LIVE_STREAM_URL = 'https://stream.va3rci.org/stream';
 
 function formatDuration(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
@@ -44,16 +45,51 @@ export const LiveAudioStream: React.FC = () => {
 
   const checkStreamStatus = useCallback(async () => {
     setProbing(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 6000);
     try {
-      const response = await fetch('/api/live-status', { cache: 'no-store' });
-      const data = (await response.json()) as StreamProbeInfo;
-      setProbeInfo(data);
+      const response = await fetch(`${LIVE_STREAM_URL}?_probe=${Date.now()}`, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const contentType = (response.headers.get('content-type') || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+      const rawStationName = (response.headers.get('icy-name') || '').trim();
+      const stationName =
+        rawStationName.toLowerCase() === 'no name' ? '' : rawStationName;
+      const bitrate = (response.headers.get('icy-br') || '')
+        .split(',')[0]
+        .trim();
+
+      if (
+        response.ok &&
+        (contentType.startsWith('audio/') || contentType === 'application/ogg')
+      ) {
+        setProbeInfo({
+          online: true,
+          contentType,
+          stationName,
+          bitrate,
+        });
+      } else {
+        setProbeInfo({
+          online: false,
+          error: 'Repeater audio feed is currently offline.',
+        });
+      }
+
+      void response.body?.cancel().catch(() => {});
+      controller.abort();
     } catch {
       setProbeInfo({
         online: false,
-        error: 'Unable to check repeater stream status.',
+        error: 'Repeater audio feed is currently offline.',
       });
     } finally {
+      window.clearTimeout(timeoutId);
       setProbing(false);
     }
   }, []);
@@ -97,7 +133,7 @@ export const LiveAudioStream: React.FC = () => {
 
     setPlaybackStatus('connecting');
     setElapsedSeconds(0);
-    el.src = `/api/live-stream?_t=${Date.now()}`;
+    el.src = `${LIVE_STREAM_URL}?_t=${Date.now()}`;
     el.volume = muted ? 0 : volume;
     el.muted = muted;
 

@@ -236,7 +236,7 @@ async function createServer() {
   app.set('trust proxy', 1);
 
   const getConfiguredStreamUrl = (): string =>
-    (process.env.STREAM_URL || '').trim() || 'http://72.12.165.194:8005/stream';
+    (process.env.STREAM_URL || '').trim() || 'https://stream.va3rci.org/stream';
 
   // Server-only live probe (never exposes the upstream IP/URL to browsers)
   app.get('/api/live-status', async (_req: Request, res: Response) => {
