@@ -46,7 +46,8 @@ export const LiveAudioStream: React.FC = () => {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const sampleBufferRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
+  const sampleBufferRef = useRef<Float32Array<ArrayBuffer> | null>(null);
+  const byteFallbackBufferRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const avgLevelRef = useRef<number>(0);
   const peakHoldRef = useRef<{ value: number; timestamp: number }>({
     value: 0,
@@ -87,7 +88,10 @@ export const LiveAudioStream: React.FC = () => {
         analyser.fftSize = 512;
         analyser.smoothingTimeConstant = 0.72;
         analyserRef.current = analyser;
-        sampleBufferRef.current = new Uint8Array(
+        sampleBufferRef.current = new Float32Array(
+          new ArrayBuffer(analyser.fftSize * 4)
+        );
+        byteFallbackBufferRef.current = new Uint8Array(
           new ArrayBuffer(analyser.fftSize)
         );
       }
@@ -189,27 +193,45 @@ export const LiveAudioStream: React.FC = () => {
       lastDraw = now;
 
       const analyser = analyserRef.current;
-      const buffer = sampleBufferRef.current;
-      if (!analyser || !buffer || muted || volume === 0) {
+      const floatBuffer = sampleBufferRef.current;
+      const byteBuffer = byteFallbackBufferRef.current;
+      if (!analyser || (!floatBuffer && !byteBuffer) || muted || volume === 0) {
         avgLevelRef.current = 0;
         peakHoldRef.current = { value: 0, timestamp: now };
         setMeter(IDLE_METER);
         return;
       }
 
-      analyser.getByteTimeDomainData(buffer);
       let sumSquares = 0;
       let samplePeak = 0;
-      for (let i = 0; i < buffer.length; i++) {
-        const normalized = (buffer[i] - 128) / 128;
-        const abs = Math.abs(normalized);
-        if (abs > samplePeak) samplePeak = abs;
-        sumSquares += normalized * normalized;
+      let sampleCount = 0;
+
+      if (
+        floatBuffer &&
+        typeof analyser.getFloatTimeDomainData === 'function'
+      ) {
+        analyser.getFloatTimeDomainData(floatBuffer);
+        sampleCount = floatBuffer.length;
+        for (let i = 0; i < sampleCount; i++) {
+          const normalized = floatBuffer[i];
+          const abs = Math.abs(normalized);
+          if (abs > samplePeak) samplePeak = abs;
+          sumSquares += normalized * normalized;
+        }
+      } else if (byteBuffer) {
+        analyser.getByteTimeDomainData(byteBuffer);
+        sampleCount = byteBuffer.length;
+        for (let i = 0; i < sampleCount; i++) {
+          const normalized = (byteBuffer[i] - 128) / 128;
+          const abs = Math.abs(normalized);
+          if (abs > samplePeak) samplePeak = abs;
+          sumSquares += normalized * normalized;
+        }
       }
 
-      const rms = Math.sqrt(sumSquares / buffer.length);
+      const rms = sampleCount > 0 ? Math.sqrt(sumSquares / sampleCount) : 0;
       const rmsDb =
-        rms > 0.0008
+        rms > 0.0005
           ? Math.max(-60, Math.min(0, 20 * Math.log10(rms)))
           : -60;
       const peakDb =
