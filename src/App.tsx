@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { ArrowUpRight, Mail } from 'lucide-react';
+import { ArrowUpRight, Mail, Snowflake } from 'lucide-react';
 import { CanadianDirectory } from './components/CanadianDirectory';
 import { EchoLinkDirectory } from './components/EchoLinkDirectory';
 import { GmtClockPanel } from './components/GmtClockPanel';
@@ -27,8 +27,11 @@ function CanadianMapleLeaf({ className = 'h-12 w-12' }: { className?: string }) 
   );
 }
 
+const HOLIDAY_GREETING_UNTIL_UTC = Date.UTC(2027, 1, 1, 5, 0, 0); // Feb 1, 2027 00:00 EST
+
 export default function App() {
   const station = DEFAULT_STATION_PROFILE;
+  const showHolidayGreeting = Date.now() < HOLIDAY_GREETING_UNTIL_UTC;
 
   return (
     <div id="top" className="min-h-screen bg-[#f6f7f8] text-slate-900">
@@ -75,6 +78,12 @@ export default function App() {
                   <span aria-hidden="true" className="text-blue-300/60">·</span>
                   <span>TONE-100</span>
                 </div>
+                {showHolidayGreeting && (
+                  <p className="mt-2.5 inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-amber-100">
+                    <Snowflake className="h-3.5 w-3.5 shrink-0 text-amber-200" aria-hidden="true" />
+                    <span>Happy Holidays &amp; Season&rsquo;s Greetings — 73s from VA3RCI</span>
+                  </p>
+                )}
               </div>
 
               <div className="sm:text-right shrink-0">
