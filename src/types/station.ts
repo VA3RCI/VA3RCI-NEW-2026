@@ -20,7 +20,7 @@ export const DEFAULT_STATION_PROFILE: StationProfile = {
   gridSquare: 'FN03',
   ituZone: '04',
   cqZone: '02',
-  email: 'VA3RCI@ROGERS.COM',
+  email: 'va3rci@rogers.com',
   qslInfo: 'Direct · RAC QSL Bureau · LoTW · eQSL',
   licenseClass: 'Basic with Honours / Advanced',
   bands: '80m · 40m · 20m · 15m · 10m · 2m · 70cm',
