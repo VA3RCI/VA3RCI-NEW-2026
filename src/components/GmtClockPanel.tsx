@@ -1,16 +1,58 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, Thermometer } from 'lucide-react';
+
+const TORONTO_WEATHER_API =
+  'https://api.open-meteo.com/v1/forecast?latitude=43.6532&longitude=-79.3832&current=temperature_2m&timezone=America%2FToronto';
+const TORONTO_WEATHER_PAGE =
+  'https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383';
 
 export const GmtClockPanel: React.FC = () => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [use24Hour, setUse24Hour] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
+  const [tempC, setTempC] = useState<number | null>(null);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
       setNow(new Date());
     }, 250);
     return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    let activeController: AbortController | null = null;
+
+    const fetchTorontoTemp = async () => {
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+      try {
+        const res = await fetch(TORONTO_WEATHER_API, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          current?: { temperature_2m?: number };
+        };
+        const value = data?.current?.temperature_2m;
+        if (typeof value === 'number' && Number.isFinite(value)) {
+          setTempC(value);
+        }
+      } catch {
+        // Keep last valid reading or placeholder if offline/aborted
+      }
+    };
+
+    void fetchTorontoTemp();
+    const refreshId = window.setInterval(() => {
+      void fetchTorontoTemp();
+    }, 10 * 60 * 1000);
+
+    return () => {
+      window.clearInterval(refreshId);
+      activeController?.abort();
+    };
   }, []);
 
   const formatTime = (timeZone: string) => {
@@ -35,6 +77,7 @@ export const GmtClockPanel: React.FC = () => {
   const gmtDate = formatDate('UTC');
   const estTime = formatTime('Etc/GMT+5');
   const estDate = formatDate('Etc/GMT+5');
+  const tempDisplay = tempC !== null ? `${tempC.toFixed(1)} °C` : '-- °C';
 
   const handleCopyUtc = async () => {
     const isoDate = now.toISOString().slice(0, 10);
@@ -128,6 +171,21 @@ export const GmtClockPanel: React.FC = () => {
             </time>
           </div>
           <span className="text-[11px] text-slate-400 whitespace-nowrap">{estDate}</span>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 border-t border-slate-800/90 pt-1.5">
+          <a
+            href={TORONTO_WEATHER_PAGE}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+          >
+            <Thermometer className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
+            <span>Toronto</span>
+          </a>
+          <span className="font-mono text-sm font-semibold tracking-tight text-white tabular-nums whitespace-nowrap">
+            {tempDisplay}
+          </span>
         </div>
       </div>
     </section>
