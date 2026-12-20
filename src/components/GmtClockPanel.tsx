@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Copy, Thermometer } from 'lucide-react';
 
 const TORONTO_WEATHER_API =
-  'https://api.open-meteo.com/v1/forecast?latitude=43.6532&longitude=-79.3832&current=temperature_2m&timezone=America%2FToronto';
+  'https://api.weather.gc.ca/collections/citypageweather-realtime/items/on-143?f=json';
 const TORONTO_WEATHER_PAGE =
   'https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383';
 
@@ -11,6 +11,7 @@ export const GmtClockPanel: React.FC = () => {
   const [use24Hour, setUse24Hour] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
   const [tempC, setTempC] = useState<number | null>(null);
+  const [stationName, setStationName] = useState<string>('Environment Canada');
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -33,11 +34,21 @@ export const GmtClockPanel: React.FC = () => {
         });
         if (!res.ok) return;
         const data = (await res.json()) as {
-          current?: { temperature_2m?: number };
+          properties?: {
+            currentConditions?: {
+              station?: { value?: { en?: string } };
+              temperature?: { value?: { en?: number } };
+            };
+          };
         };
-        const value = data?.current?.temperature_2m;
+        const current = data?.properties?.currentConditions;
+        const value = current?.temperature?.value?.en;
         if (typeof value === 'number' && Number.isFinite(value)) {
           setTempC(value);
+        }
+        const obsStation = current?.station?.value?.en;
+        if (typeof obsStation === 'string' && obsStation.trim()) {
+          setStationName(`${obsStation.trim()} · Environment Canada`);
         }
       } catch {
         // Keep last valid reading or placeholder if offline/aborted
@@ -173,7 +184,7 @@ export const GmtClockPanel: React.FC = () => {
           <span className="text-[11px] text-slate-400 whitespace-nowrap">{estDate}</span>
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-slate-800/90 pt-1.5">
+        <div className="flex items-center justify-between gap-4 border-t border-slate-800/90 pt-1.5" title={stationName}>
           <a
             href={TORONTO_WEATHER_PAGE}
             target="_blank"
