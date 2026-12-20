@@ -1,17 +1,124 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, Thermometer } from 'lucide-react';
 
-const TORONTO_WEATHER_API =
-  'https://api.weather.gc.ca/collections/citypageweather-realtime/items/on-143?f=json';
+const ENV_CANADA_TORONTO_CITY_URL =
+  'https://api.weather.gc.ca/collections/swob-realtime/items?f=json&limit=1&sortby=-date_tm-value&tc_id-value=XTO';
+const WTTR_TORONTO_URL = 'https://wttr.in/Toronto?format=j1';
+const OPEN_METEO_TORONTO_URL =
+  'https://api.open-meteo.com/v1/forecast?latitude=43.6532&longitude=-79.3832&current=temperature_2m&timezone=America%2FToronto';
 const TORONTO_WEATHER_PAGE =
   'https://weather.gc.ca/en/location/index.html?coords=43.655,-79.383';
+
+interface WeatherReading {
+  tempC: number;
+  sourceLabel: string;
+}
+
+async function fetchJsonWithTimeout(
+  url: string,
+  timeoutMs: number,
+  parentSignal: AbortSignal
+): Promise<unknown> {
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    // Plain GET with no cache option or custom headers to avoid CORS preflight failures
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    window.clearTimeout(timer);
+    parentSignal.removeEventListener('abort', onParentAbort);
+  }
+}
+
+async function fetchEnvCanadaTorontoCity(
+  signal: AbortSignal
+): Promise<WeatherReading | null> {
+  try {
+    const data = (await fetchJsonWithTimeout(
+      ENV_CANADA_TORONTO_CITY_URL,
+      6000,
+      signal
+    )) as {
+      features?: Array<{
+        properties?: {
+          air_temp?: number | string;
+          ['stn_nam-value']?: string;
+        };
+      }>;
+    };
+    const props = data?.features?.[0]?.properties;
+    const rawTemp = props?.air_temp;
+    const tempC = typeof rawTemp === 'number' ? rawTemp : Number(rawTemp);
+    if (Number.isFinite(tempC)) {
+      const station = props?.['stn_nam-value']?.trim() || 'TORONTO CITY';
+      return {
+        tempC,
+        sourceLabel: `${station} · Environment Canada`,
+      };
+    }
+  } catch {
+    // Fall back silently
+  }
+  return null;
+}
+
+async function fetchDowntownFallback(
+  signal: AbortSignal
+): Promise<WeatherReading | null> {
+  try {
+    const data = (await fetchJsonWithTimeout(
+      WTTR_TORONTO_URL,
+      3500,
+      signal
+    )) as {
+      current_condition?: Array<{ temp_C?: string | number }>;
+    };
+    const rawTemp = data?.current_condition?.[0]?.temp_C;
+    const tempC = typeof rawTemp === 'number' ? rawTemp : Number(rawTemp);
+    if (Number.isFinite(tempC)) {
+      return {
+        tempC,
+        sourceLabel: 'Toronto (Downtown)',
+      };
+    }
+  } catch {
+    if (signal.aborted) return null;
+  }
+
+  try {
+    const data = (await fetchJsonWithTimeout(
+      OPEN_METEO_TORONTO_URL,
+      3500,
+      signal
+    )) as {
+      current?: { temperature_2m?: number | string };
+    };
+    const rawTemp = data?.current?.temperature_2m;
+    const tempC = typeof rawTemp === 'number' ? rawTemp : Number(rawTemp);
+    if (Number.isFinite(tempC)) {
+      return {
+        tempC,
+        sourceLabel: 'Toronto (Downtown) · Open-Meteo',
+      };
+    }
+  } catch {
+    // All fallbacks failed
+  }
+
+  return null;
+}
 
 export const GmtClockPanel: React.FC = () => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [use24Hour, setUse24Hour] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
   const [tempC, setTempC] = useState<number | null>(null);
-  const [stationName, setStationName] = useState<string>('Environment Canada');
+  const [stationName, setStationName] = useState<string>('Toronto Weather');
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -23,41 +130,36 @@ export const GmtClockPanel: React.FC = () => {
   useEffect(() => {
     let activeController: AbortController | null = null;
 
-    const fetchTorontoTemp = async () => {
+    const refreshWeather = async () => {
       activeController?.abort();
       const controller = new AbortController();
       activeController = controller;
-      try {
-        const res = await fetch(TORONTO_WEATHER_API, {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          properties?: {
-            currentConditions?: {
-              station?: { value?: { en?: string } };
-              temperature?: { value?: { en?: number } };
-            };
-          };
-        };
-        const current = data?.properties?.currentConditions;
-        const value = current?.temperature?.value?.en;
-        if (typeof value === 'number' && Number.isFinite(value)) {
-          setTempC(value);
+      let gotOfficialReading = false;
+
+      // Show downtown Toronto immediately from fast fallback if EC takes a moment,
+      // while still preferring the official Environment Canada TORONTO CITY station.
+      const fallbackPromise = fetchDowntownFallback(controller.signal).then(
+        (reading) => {
+          if (reading && !gotOfficialReading && !controller.signal.aborted) {
+            setTempC(reading.tempC);
+            setStationName(reading.sourceLabel);
+          }
         }
-        const obsStation = current?.station?.value?.en;
-        if (typeof obsStation === 'string' && obsStation.trim()) {
-          setStationName(`${obsStation.trim()} · Environment Canada`);
-        }
-      } catch {
-        // Keep last valid reading or placeholder if offline/aborted
+      );
+
+      const officialReading = await fetchEnvCanadaTorontoCity(controller.signal);
+      if (officialReading && !controller.signal.aborted) {
+        gotOfficialReading = true;
+        setTempC(officialReading.tempC);
+        setStationName(officialReading.sourceLabel);
       }
+
+      await fallbackPromise;
     };
 
-    void fetchTorontoTemp();
+    void refreshWeather();
     const refreshId = window.setInterval(() => {
-      void fetchTorontoTemp();
+      void refreshWeather();
     }, 10 * 60 * 1000);
 
     return () => {
