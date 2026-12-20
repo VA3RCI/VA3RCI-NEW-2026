@@ -3,7 +3,6 @@ import { Check, Copy, Thermometer } from 'lucide-react';
 
 const ENV_CANADA_TORONTO_CITY_URL =
   'https://api.weather.gc.ca/collections/swob-realtime/items?f=json&limit=1&sortby=-date_tm-value&tc_id-value=XTO';
-const WTTR_TORONTO_URL = 'https://wttr.in/Toronto?format=j1';
 const OPEN_METEO_TORONTO_URL =
   'https://api.open-meteo.com/v1/forecast?latitude=43.6532&longitude=-79.3832&current=temperature_2m&timezone=America%2FToronto';
 const TORONTO_WEATHER_PAGE =
@@ -41,7 +40,7 @@ async function fetchEnvCanadaTorontoCity(
   try {
     const data = (await fetchJsonWithTimeout(
       ENV_CANADA_TORONTO_CITY_URL,
-      6000,
+      12000,
       signal
     )) as {
       features?: Array<{
@@ -71,29 +70,11 @@ async function fetchDowntownFallback(
   signal: AbortSignal
 ): Promise<WeatherReading | null> {
   try {
+    // Cache-bust Open-Meteo (accepts extra query params) so iOS Safari never reuses stale reads
+    const bucket = Math.floor(Date.now() / (5 * 60 * 1000));
     const data = (await fetchJsonWithTimeout(
-      WTTR_TORONTO_URL,
-      3500,
-      signal
-    )) as {
-      current_condition?: Array<{ temp_C?: string | number }>;
-    };
-    const rawTemp = data?.current_condition?.[0]?.temp_C;
-    const tempC = typeof rawTemp === 'number' ? rawTemp : Number(rawTemp);
-    if (Number.isFinite(tempC)) {
-      return {
-        tempC,
-        sourceLabel: 'Toronto (Downtown)',
-      };
-    }
-  } catch {
-    if (signal.aborted) return null;
-  }
-
-  try {
-    const data = (await fetchJsonWithTimeout(
-      OPEN_METEO_TORONTO_URL,
-      3500,
+      `${OPEN_METEO_TORONTO_URL}&_t=${bucket}`,
+      4000,
       signal
     )) as {
       current?: { temperature_2m?: number | string };
@@ -107,7 +88,7 @@ async function fetchDowntownFallback(
       };
     }
   } catch {
-    // All fallbacks failed
+    // Fallback unavailable
   }
 
   return null;
@@ -129,15 +110,20 @@ export const GmtClockPanel: React.FC = () => {
 
   useEffect(() => {
     let activeController: AbortController | null = null;
+    let lastFetchAt = 0;
 
-    const refreshWeather = async () => {
+    const refreshWeather = async (force = false) => {
+      const nowMs = Date.now();
+      if (!force && nowMs - lastFetchAt < 60 * 1000) return;
+      lastFetchAt = nowMs;
+
       activeController?.abort();
       const controller = new AbortController();
       activeController = controller;
       let gotOfficialReading = false;
 
-      // Show downtown Toronto immediately from fast fallback if EC takes a moment,
-      // while still preferring the official Environment Canada TORONTO CITY station.
+      // Show downtown Toronto right away from 15-min Open-Meteo feed while waiting
+      // on Environment Canada's live TORONTO CITY (XTO) minute thermometer.
       const fallbackPromise = fetchDowntownFallback(controller.signal).then(
         (reading) => {
           if (reading && !gotOfficialReading && !controller.signal.aborted) {
@@ -157,13 +143,27 @@ export const GmtClockPanel: React.FC = () => {
       await fallbackPromise;
     };
 
-    void refreshWeather();
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshWeather(false);
+      }
+    };
+
+    const handlePageShow = () => {
+      void refreshWeather(false);
+    };
+
+    void refreshWeather(true);
     const refreshId = window.setInterval(() => {
-      void refreshWeather();
+      void refreshWeather(true);
     }, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('pageshow', handlePageShow);
 
     return () => {
       window.clearInterval(refreshId);
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('pageshow', handlePageShow);
       activeController?.abort();
     };
   }, []);
