@@ -21,7 +21,7 @@ import {
 const ENV_CANADA_TORONTO_CITY_URL =
   'https://api.weather.gc.ca/collections/swob-realtime/items?f=json&limit=1&sortby=-date_tm-value&tc_id-value=XTO';
 const ENV_CANADA_CONDITIONS_URL =
-  'https://api.weather.gc.ca/collections/citypageweather-realtime/items/on-143?f=json';
+  'https://api.weather.gc.ca/collections/citypageweather-realtime/items/on-128?f=json';
 const OPEN_METEO_TORONTO_URL =
   'https://api.open-meteo.com/v1/forecast?latitude=43.6532&longitude=-79.3832&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m&timezone=America%2FToronto';
 const TORONTO_WEATHER_PAGE =
