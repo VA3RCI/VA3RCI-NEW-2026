@@ -10,6 +10,7 @@ import { EchoLinkDirectory } from './components/EchoLinkDirectory';
 import { GmtClockPanel } from './components/GmtClockPanel';
 import { LiveAudioStream } from './components/LiveAudioStream';
 import { PublicServiceAlertsDirectory } from './components/PublicServiceAlertsDirectory';
+import { QslWallSection } from './components/QslWallSection';
 import { RfTechnicalNotesDirectory } from './components/RfTechnicalNotesDirectory';
 import { UsDirectory } from './components/UsDirectory';
 import { DEFAULT_STATION_PROFILE } from './types/station';
@@ -170,6 +171,12 @@ export default function App() {
                 >
                   RF Technical Notes
                 </a>
+                <a
+                  href="#qsl-wall"
+                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  QSL Wall
+                </a>
               </div>
             </div>
           </div>
@@ -181,6 +188,7 @@ export default function App() {
         <EchoLinkDirectory />
         <PublicServiceAlertsDirectory />
         <RfTechnicalNotesDirectory />
+        <QslWallSection />
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
@@ -235,6 +243,9 @@ export default function App() {
               className="hover:text-slate-900"
             >
               RF Technical Notes
+            </a>
+            <a href="#qsl-wall" className="hover:text-slate-900">
+              QSL Wall
             </a>
             <a
               href="/COVERAGE%205.jpeg?v=3"
