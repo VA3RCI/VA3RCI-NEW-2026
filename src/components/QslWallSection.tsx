@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Copy, Mail, Radio, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Mail, ShieldCheck } from 'lucide-react';
 import { APPROVED_QSL_ENTRIES } from '../data/qslEntries';
 import { DEFAULT_STATION_PROFILE } from '../types/station';
 
@@ -294,54 +294,63 @@ export const QslWallSection: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-7">
-          {APPROVED_QSL_ENTRIES.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/80 px-6 py-14 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-800">
-                <Radio className="h-6 w-6" aria-hidden="true" />
-              </div>
-              <h3 className="mt-4 font-display text-base font-semibold text-slate-900">
-                Be the first station on the QSL Wall
-              </h3>
-              <p className="mt-1.5 max-w-md text-sm leading-relaxed text-slate-600">
-                Send your callsign, signal report, and a short note using the form. Once reviewed and approved, your entry will appear here for all visitors to see — 73s!
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {APPROVED_QSL_ENTRIES.map((entry) => (
-                <article
-                  key={entry.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5"
-                >
-                  <div>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="font-mono text-base font-bold tracking-tight text-blue-950">
-                        {entry.callSign}
-                      </h3>
-                      <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">
-                        {entry.date}
-                      </span>
-                    </div>
-                    {(entry.name || entry.location || entry.rst) && (
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500">
-                        {entry.name && <span>{entry.name}</span>}
-                        {entry.location && <span>{entry.location}</span>}
-                        {entry.rst && (
-                          <span className="font-mono text-slate-700">
-                            RST {entry.rst}
-                          </span>
-                        )}
+        <div className="lg:col-span-7 relative overflow-hidden rounded-xl border border-sky-200 bg-gradient-to-br from-sky-100 via-blue-50 to-sky-200/85 p-7 sm:p-8 text-blue-950 shadow-sm min-h-[320px] flex flex-col">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-white/60 blur-2xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full bg-sky-300/35 blur-2xl"
+          />
+
+          <div
+            className={`relative z-10 flex flex-col ${
+              APPROVED_QSL_ENTRIES.length === 0
+                ? 'flex-1 items-center justify-center text-center'
+                : ''
+            }`}
+          >
+            <h3 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-blue-950">
+              QSL Wall
+            </h3>
+
+            {APPROVED_QSL_ENTRIES.length > 0 && (
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {APPROVED_QSL_ENTRIES.map((entry) => (
+                  <article
+                    key={entry.id}
+                    className="flex flex-col justify-between rounded-xl border border-sky-200/80 bg-white/95 p-5 text-slate-900 shadow-sm"
+                  >
+                    <div>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <h4 className="font-mono text-base font-bold tracking-tight text-blue-950">
+                          {entry.callSign}
+                        </h4>
+                        <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">
+                          {entry.date}
+                        </span>
                       </div>
-                    )}
-                    <p className="mt-3 text-sm leading-relaxed text-slate-700">
-                      {entry.comment}
-                    </p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+                      {(entry.name || entry.location || entry.rst) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500">
+                          {entry.name && <span>{entry.name}</span>}
+                          {entry.location && <span>{entry.location}</span>}
+                          {entry.rst && (
+                            <span className="font-mono text-slate-700">
+                              RST {entry.rst}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <p className="mt-3 text-sm leading-relaxed text-slate-700">
+                        {entry.comment}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>
