@@ -143,6 +143,12 @@ export default function App() {
                 >
                   Public Service Alerts
                 </a>
+                <a
+                  href="#rf-technical-notes"
+                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
+                >
+                  RF Technical Notes
+                </a>
               </div>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -164,12 +170,25 @@ export default function App() {
                   <span>International Amateur Radio (IARU)</span>
                   <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
                 </a>
-                <a
-                  href="#rf-technical-notes"
-                  className="whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4"
-                >
-                  RF Technical Notes
-                </a>
+                <span className="group relative inline-flex shrink-0">
+                  <a
+                    href="https://meshmap.net/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-describedby="meshmap-disclaimer"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-medium text-blue-100 hover:text-white hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded"
+                  >
+                    <span>Live Global Meshtastic Node Map</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-blue-200" aria-hidden="true" />
+                  </a>
+                  <span
+                    id="meshmap-disclaimer"
+                    role="tooltip"
+                    className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150 absolute bottom-full left-0 z-20 mb-2 w-72 max-w-[calc(100vw-4rem)] rounded-lg border border-white/20 bg-slate-900/95 px-3 py-2 text-[11px] leading-relaxed text-slate-100 shadow-lg backdrop-blur-sm"
+                  >
+                    Map data via MeshMap.net. Shows public MQTT-connected nodes only; positions may be approximate. Meshtastic&reg; is a registered trademark of Meshtastic LLC.
+                  </span>
+                </span>
               </div>
             </div>
           </div>
