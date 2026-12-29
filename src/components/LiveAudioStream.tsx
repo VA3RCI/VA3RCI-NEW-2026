@@ -23,6 +23,7 @@ const DEFAULT_FEED_LABEL = 'VA3RCI Toronto 70cm Repeater · 444.800 MHz';
 const LIVE_STREAM_URL = 'https://stream.va3rci.org/stream';
 const METER_SEGMENTS = 20;
 const MIN_DB = -54;
+const MOBILE_METER_LEAD_SEC = 1.0;
 
 interface MeterState {
   avgLevel: number;
@@ -378,7 +379,7 @@ export const LiveAudioStream: React.FC = () => {
         let nextSample: MeterSample | undefined;
 
         if (el && Number.isFinite(el.currentTime) && el.currentTime > 0.05) {
-          const playbackTime = el.currentTime;
+          const playbackTime = el.currentTime + MOBILE_METER_LEAD_SEC;
           while (queue.length > 0 && queue[0].timeSec <= playbackTime) {
             nextSample = queue.shift();
           }
