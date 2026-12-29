@@ -21,9 +21,51 @@ interface StreamProbeInfo {
 
 const DEFAULT_FEED_LABEL = 'VA3RCI Toronto 70cm Repeater · 444.800 MHz';
 const LIVE_STREAM_URL = 'https://stream.va3rci.org/stream';
-const METER_SEGMENTS = 20;
 const MIN_DB = -54;
 const MOBILE_METER_LEAD_SEC = 1.0;
+
+const VU_CX = 90;
+const VU_CY = 114;
+const VU_ARC_R = 76;
+const VU_MIN_DEG = -44;
+const VU_MAX_DEG = 44;
+const VU_ZERO_DEG = 17;
+
+interface VuTick {
+  deg: number;
+  label?: string;
+  major?: boolean;
+  red?: boolean;
+}
+
+const VU_TICKS: VuTick[] = [
+  { deg: -44, label: '-20', major: true },
+  { deg: -36 },
+  { deg: -28, label: '-10', major: true },
+  { deg: -22 },
+  { deg: -17, label: '-7', major: true },
+  { deg: -9, label: '-5', major: true },
+  { deg: 0, label: '-3', major: true },
+  { deg: 11 },
+  { deg: 17, label: '0', major: true },
+  { deg: 26, red: true },
+  { deg: 35, red: true },
+  { deg: 44, label: '+3', major: true, red: true },
+];
+
+function vuPoint(deg: number, radius: number): { x: number; y: number } {
+  const rad = (deg * Math.PI) / 180;
+  return {
+    x: VU_CX + radius * Math.sin(rad),
+    y: VU_CY - radius * Math.cos(rad),
+  };
+}
+
+function vuArcPath(startDeg: number, endDeg: number, radius: number): string {
+  const start = vuPoint(startDeg, radius);
+  const end = vuPoint(endDeg, radius);
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${radius} ${radius} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
 
 interface MeterState {
   avgLevel: number;
@@ -541,14 +583,11 @@ export const LiveAudioStream: React.FC = () => {
 
   const isStreamActive =
     playbackStatus === 'live' || playbackStatus === 'connecting';
-  const avgSegments = Math.round(meter.avgLevel * METER_SEGMENTS);
-  const peakSegment =
-    meter.peakLevel > 0.02
-      ? Math.min(
-          METER_SEGMENTS - 1,
-          Math.floor(meter.peakLevel * METER_SEGMENTS)
-        )
-      : -1;
+  const vuLevel =
+    muted || volume === 0 || playbackStatus !== 'live'
+      ? 0
+      : Math.max(0, Math.min(1, meter.avgLevel * 0.85 + meter.peakLevel * 0.15));
+  const needleAngle = VU_MIN_DEG + vuLevel * (VU_MAX_DEG - VU_MIN_DEG);
 
   const meterReadout = (() => {
     if (playbackStatus === 'connecting') return '--- dB';
@@ -657,58 +696,148 @@ export const LiveAudioStream: React.FC = () => {
                     <span className="font-mono">{probeInfo.contentType}</span>
                   </>
                 )}
-                {isStreamActive && (
-                  <>
-                    <span aria-hidden="true" className="text-slate-300">·</span>
-                    <span className="inline-flex items-center gap-2">
-                      <span
-                        role="meter"
-                        aria-label="Dorrough audio level meter"
-                        aria-valuemin={-60}
-                        aria-valuemax={0}
-                        aria-valuenow={Math.round(meter.db)}
-                        aria-valuetext={meterReadout}
-                        className="inline-flex items-center gap-[2px] rounded-[4px] border border-slate-800 bg-slate-950 px-1.5 py-1"
-                      >
-                        {Array.from({ length: METER_SEGMENTS }, (_, idx) => {
-                          const isAvg = idx < avgSegments;
-                          const isPeak = idx === peakSegment;
-                          const ledColor =
-                            idx < 14
-                              ? isPeak
-                                ? 'bg-emerald-400'
-                                : isAvg
-                                  ? 'bg-emerald-500'
-                                  : 'bg-slate-800'
-                              : idx < 17
-                                ? isPeak
-                                  ? 'bg-amber-300'
-                                  : isAvg
-                                    ? 'bg-amber-400'
-                                    : 'bg-slate-800'
-                                : isPeak
-                                  ? 'bg-red-400'
-                                  : isAvg
-                                    ? 'bg-red-500'
-                                    : 'bg-slate-800';
-
-                          return (
-                            <span
-                              key={idx}
-                              aria-hidden="true"
-                              className={`h-2.5 w-[3px] rounded-[1px] transition-colors duration-75 ${ledColor}`}
-                            />
-                          );
-                        })}
-                      </span>
-                      <span className="min-w-[3.5rem] font-mono text-xs font-medium text-slate-700 tabular-nums">
-                        {meterReadout}
-                      </span>
-                    </span>
-                  </>
-                )}
               </div>
             </div>
+
+            {isStreamActive && (
+              <div className="inline-flex items-center gap-2.5 shrink-0 self-start sm:self-center">
+                <div
+                  role="meter"
+                  aria-label="Analog VU audio level meter"
+                  aria-valuemin={-60}
+                  aria-valuemax={0}
+                  aria-valuenow={Math.round(meter.db)}
+                  aria-valuetext={meterReadout}
+                  className="relative overflow-hidden rounded-md border-2 border-slate-800 bg-slate-950 p-[2px] shadow-inner"
+                >
+                  <svg
+                    viewBox="0 18 180 82"
+                    className="block h-[56px] w-[122px] sm:h-[60px] sm:w-[132px] rounded-[3px]"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <radialGradient id="vuFaceGlow" cx="50%" cy="82%" r="76%">
+                        <stop offset="0%" stopColor="#fef9c3" />
+                        <stop offset="55%" stopColor="#fde68a" />
+                        <stop offset="100%" stopColor="#c9a85d" />
+                      </radialGradient>
+                      <linearGradient id="vuGlassSheen" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.32" />
+                        <stop offset="40%" stopColor="#ffffff" stopOpacity="0.06" />
+                        <stop offset="100%" stopColor="#000000" stopOpacity="0.08" />
+                      </linearGradient>
+                    </defs>
+
+                    <rect x="0" y="18" width="180" height="82" fill="url(#vuFaceGlow)" />
+
+                    {/* Black scale arc (-20 to 0 VU) */}
+                    <path
+                      d={vuArcPath(VU_MIN_DEG, VU_ZERO_DEG, VU_ARC_R)}
+                      fill="none"
+                      stroke="#1e293b"
+                      strokeWidth="1.8"
+                    />
+                    {/* Red over-modulation arc (0 to +3 VU) */}
+                    <path
+                      d={vuArcPath(VU_ZERO_DEG, VU_MAX_DEG, VU_ARC_R)}
+                      fill="none"
+                      stroke="#b91c1c"
+                      strokeWidth="3.2"
+                    />
+
+                    {/* Lower thin reference arc */}
+                    <path
+                      d={vuArcPath(VU_MIN_DEG, VU_MAX_DEG, VU_ARC_R - 7)}
+                      fill="none"
+                      stroke="#475569"
+                      strokeWidth="0.7"
+                      strokeOpacity="0.55"
+                    />
+
+                    {/* Tick marks & vintage numerals */}
+                    {VU_TICKS.map((tick) => {
+                      const inner = vuPoint(tick.deg, tick.major ? VU_ARC_R - 8 : VU_ARC_R - 5);
+                      const outer = vuPoint(tick.deg, tick.major ? VU_ARC_R + 1.5 : VU_ARC_R + 0.5);
+                      const labelPos = vuPoint(tick.deg, VU_ARC_R - 17);
+                      return (
+                        <g key={tick.deg}>
+                          <line
+                            x1={inner.x}
+                            y1={inner.y}
+                            x2={outer.x}
+                            y2={outer.y}
+                            stroke={tick.red ? '#b91c1c' : '#1e293b'}
+                            strokeWidth={tick.major ? '1.6' : '1'}
+                          />
+                          {tick.label && (
+                            <text
+                              x={labelPos.x}
+                              y={labelPos.y + 2.5}
+                              textAnchor="middle"
+                              fontSize={tick.label === '0' || tick.label === '+3' || tick.label === '-20' ? '8.5' : '7.5'}
+                              fontWeight={tick.major ? '700' : '600'}
+                              fill={tick.red ? '#991b1b' : '#1e293b'}
+                              className="font-mono"
+                            >
+                              {tick.label}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+
+                    {/* Printed VU badge */}
+                    <text
+                      x={VU_CX}
+                      y={81}
+                      textAnchor="middle"
+                      fontSize="14"
+                      fontWeight="700"
+                      letterSpacing="2.5"
+                      fill="#1e293b"
+                      className="font-serif"
+                    >
+                      VU
+                    </text>
+
+                    {/* Soft cast shadow under needle */}
+                    <g transform={`rotate(${needleAngle.toFixed(2)} ${VU_CX} ${VU_CY})`}>
+                      <line
+                        x1={VU_CX + 1.8}
+                        y1={VU_CY + 1}
+                        x2={VU_CX + 1.8}
+                        y2={VU_CY - VU_ARC_R - 4}
+                        stroke="#78350f"
+                        strokeOpacity="0.22"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                      />
+                      {/* Classic slender needle */}
+                      <line
+                        x1={VU_CX}
+                        y1={VU_CY}
+                        x2={VU_CX}
+                        y2={VU_CY - VU_ARC_R - 4}
+                        stroke="#111827"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                      />
+                    </g>
+
+                    {/* Bottom bezel pivot cap */}
+                    <circle cx={VU_CX} cy={104} r="15" fill="#0f172a" />
+                    <circle cx={VU_CX} cy={104} r="11" fill="#1e293b" />
+
+                    {/* Glass reflection sheen */}
+                    <rect x="0" y="18" width="180" height="82" fill="url(#vuGlassSheen)" />
+                  </svg>
+                </div>
+
+                <span className="min-w-[3.5rem] font-mono text-xs font-medium text-slate-700 tabular-nums">
+                  {meterReadout}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-4 shrink-0">
