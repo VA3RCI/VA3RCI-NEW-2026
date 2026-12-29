@@ -33,6 +33,7 @@ interface MeterState {
 const IDLE_METER: MeterState = { avgLevel: 0, peakLevel: 0, db: -60 };
 
 interface MeterSample {
+  timeSec: number;
   rmsDb: number;
   peakDb: number;
 }
@@ -137,6 +138,7 @@ export const LiveAudioStream: React.FC = () => {
         if (controller.signal.aborted) return;
 
         const reader = response.body.getReader();
+        let totalDecodedSamples = 0;
         while (!controller.signal.aborted) {
           const { value, done } = await reader.read();
           if (done || !value || controller.signal.aborted) break;
@@ -182,13 +184,21 @@ export const LiveAudioStream: React.FC = () => {
                 ? Math.max(-60, Math.min(0, 20 * Math.log10(peak)))
                 : -60;
 
-            mobileMeterQueueRef.current.push({ rmsDb, peakDb });
+            mobileMeterQueueRef.current.push({
+              timeSec: (totalDecodedSamples + offset) / sampleRate,
+              rmsDb,
+              peakDb,
+            });
           }
 
-          if (mobileMeterQueueRef.current.length > 80) {
+          totalDecodedSamples += decoded.samplesDecoded;
+
+          // Keep up to ~20s so Icecast's ~8.2s burst-on-connect buffer is preserved
+          // and stays aligned with Safari's <audio> playback position.
+          if (mobileMeterQueueRef.current.length > 600) {
             mobileMeterQueueRef.current.splice(
               0,
-              mobileMeterQueueRef.current.length - 60
+              mobileMeterQueueRef.current.length - 450
             );
           }
         }
@@ -364,10 +374,18 @@ export const LiveAudioStream: React.FC = () => {
 
       if (appleMobile) {
         const queue = mobileMeterQueueRef.current;
-        if (queue.length > 45) {
-          queue.shift();
+        const el = audioRef.current;
+        let nextSample: MeterSample | undefined;
+
+        if (el && Number.isFinite(el.currentTime) && el.currentTime > 0.05) {
+          const playbackTime = el.currentTime;
+          while (queue.length > 0 && queue[0].timeSec <= playbackTime) {
+            nextSample = queue.shift();
+          }
+        } else {
+          nextSample = queue.shift();
         }
-        const nextSample = queue.shift();
+
         if (nextSample) {
           lastMobileSampleRef.current = {
             rmsDb: nextSample.rmsDb,
