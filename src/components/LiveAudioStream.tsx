@@ -786,18 +786,18 @@ export const LiveAudioStream: React.FC = () => {
                       );
                     })}
 
-                    {/* Printed VU badge */}
+                    {/* Printed station badge */}
                     <text
                       x={VU_CX}
-                      y={81}
+                      y={79}
                       textAnchor="middle"
-                      fontSize="14"
+                      fontSize="11"
                       fontWeight="700"
-                      letterSpacing="2.5"
+                      letterSpacing="1.2"
                       fill="#1e293b"
                       className="font-serif"
                     >
-                      VU
+                      VA3RCI
                     </text>
 
                     {/* Soft cast shadow under needle */}
