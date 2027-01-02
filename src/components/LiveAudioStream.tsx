@@ -117,6 +117,11 @@ export const LiveAudioStream: React.FC = () => {
     value: 0,
     timestamp: 0,
   });
+  const dbReadoutRef = useRef<{
+    value: number;
+    windowPeak: number;
+    lastUpdated: number;
+  }>({ value: -60, windowPeak: -60, lastUpdated: 0 });
 
   const [playbackStatus, setPlaybackStatus] = useState<PlaybackStatus>('idle');
   const [playbackError, setPlaybackError] = useState<string>('');
@@ -361,6 +366,7 @@ export const LiveAudioStream: React.FC = () => {
     if (playbackStatus !== 'live') {
       avgLevelRef.current = 0;
       peakHoldRef.current = { value: 0, timestamp: 0 };
+      dbReadoutRef.current = { value: -60, windowPeak: -60, lastUpdated: 0 };
       setMeter(IDLE_METER);
       return;
     }
@@ -382,7 +388,7 @@ export const LiveAudioStream: React.FC = () => {
         Math.min(1, (peakDb - MIN_DB) / Math.abs(MIN_DB))
       );
 
-      // Dorrough-style integration: smoother RMS bar + fast-attack, smooth-decay peak LED
+      // Smooth VU needle integration + fast-attack, smooth-decay peak component
       avgLevelRef.current = avgLevelRef.current * 0.68 + rawAvgLevel * 0.32;
 
       if (rawPeakLevel >= peakHoldRef.current.value) {
@@ -394,10 +400,19 @@ export const LiveAudioStream: React.FC = () => {
         };
       }
 
+      // Update the numeric dB readout once per second using the peak seen in that second
+      const readout = dbReadoutRef.current;
+      readout.windowPeak = Math.max(readout.windowPeak, peakDb);
+      if (readout.lastUpdated === 0 || now - readout.lastUpdated >= 1000) {
+        readout.value = readout.windowPeak;
+        readout.windowPeak = peakDb;
+        readout.lastUpdated = now;
+      }
+
       setMeter({
         avgLevel: avgLevelRef.current,
         peakLevel: peakHoldRef.current.value,
-        db: peakDb,
+        db: readout.value,
       });
     };
 
@@ -411,6 +426,7 @@ export const LiveAudioStream: React.FC = () => {
       if (muted || volume === 0) {
         avgLevelRef.current = 0;
         peakHoldRef.current = { value: 0, timestamp: now };
+        dbReadoutRef.current = { value: -60, windowPeak: -60, lastUpdated: 0 };
         setMeter(IDLE_METER);
         return;
       }
