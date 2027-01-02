@@ -22,6 +22,7 @@ interface StreamProbeInfo {
 const DEFAULT_FEED_LABEL = 'VA3RCI Toronto 70cm Repeater · 444.800 MHz';
 const LIVE_STREAM_URL = 'https://stream.va3rci.org/stream';
 const MIN_DB = -54;
+const DB_READOUT_OFFSET = 10;
 const MOBILE_METER_LEAD_SEC = 1.0;
 
 const VU_CX = 90;
@@ -605,11 +606,17 @@ export const LiveAudioStream: React.FC = () => {
       : Math.max(0, Math.min(1, meter.avgLevel * 0.85 + meter.peakLevel * 0.15));
   const needleAngle = VU_MIN_DEG + vuLevel * (VU_MAX_DEG - VU_MIN_DEG);
 
+  const rawAdjustedDb =
+    meter.db <= -59
+      ? -60
+      : Math.min(0, Math.round(meter.db + DB_READOUT_OFFSET));
+  const adjustedReadoutDb = rawAdjustedDb === 0 ? 0 : rawAdjustedDb;
+
   const meterReadout = (() => {
     if (playbackStatus === 'connecting') return '--- dB';
     if (muted || volume === 0) return 'MUTED';
     if (meter.db <= -59) return '-∞ dB';
-    return `${Math.round(meter.db)} dB`;
+    return `${adjustedReadoutDb} dB`;
   })();
 
   return (
@@ -722,7 +729,7 @@ export const LiveAudioStream: React.FC = () => {
                   aria-label="Analog VU audio level meter"
                   aria-valuemin={-60}
                   aria-valuemax={0}
-                  aria-valuenow={Math.round(meter.db)}
+                  aria-valuenow={adjustedReadoutDb}
                   aria-valuetext={meterReadout}
                   className="relative overflow-hidden rounded-md border-2 border-slate-800 bg-slate-950 p-[2px] shadow-inner"
                 >
